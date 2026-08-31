@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { insertSubscriber, fetchSubscribersList, deleteSubscriberById } from '@/lib/db';
 import { sendDoubleOptInVerification } from '@/lib/mail';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import {
   intakeCorsHeaders,
   intakePreflight,
   intakeRateLimit,
-  resolveIntakeOrganizationId,
 } from '@/lib/publicIntake';
 
 // Browsers preflight the cross-origin signup post from webfarmtech.com.
@@ -25,10 +24,6 @@ export async function POST(req: Request) {
   const limited = intakeRateLimit(req, 'subscribe');
   if (limited) return limited;
 
-  const tenantId = await resolveIntakeOrganizationId();
-  if (tenantId === null) {
-    return NextResponse.json({ message: 'Database connection failed.' }, { status: 500, headers: cors });
-  }
 
   try {
     const { name, email, gdpr_consent } = await req.json();
@@ -38,7 +33,7 @@ export async function POST(req: Request) {
     }
 
     // Save subscriber as Pending double-opt-in
-    const result = await insertSubscriber(tenantId, { name, email, gdpr_consent: !!gdpr_consent });
+    const result = await insertSubscriber({ name, email, gdpr_consent: !!gdpr_consent });
 
     // Send verification email. Best-effort: the subscriber row is already
     // written, so an SMTP outage must not turn into a 500 that tells the
@@ -77,11 +72,10 @@ export async function POST(req: Request) {
 
 // 2. GET: List all subscribers (Admin only)
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
-    const list = await fetchSubscribersList(tenantId);
+    const list = await fetchSubscribersList();
     return NextResponse.json({ subscribers: list }, { status: 200 });
   } catch (err) {
     console.error('❌ GET /api/subscribers error:', err);
@@ -91,9 +85,8 @@ export async function GET(req: Request) {
 
 // 3. DELETE: Remove subscriber (Admin only)
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const idString = searchParams.get('id');
@@ -102,7 +95,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'Missing subscriber ID.' }, { status: 400 });
     }
 
-    await deleteSubscriberById(tenantId, parseInt(idString));
+    await deleteSubscriberById(parseInt(idString));
     return NextResponse.json({ message: 'Subscriber deleted successfully.', success: true }, { status: 200 });
   } catch (err) {
     console.error('❌ DELETE /api/subscribers error:', err);

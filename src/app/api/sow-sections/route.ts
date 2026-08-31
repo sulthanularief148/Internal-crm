@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const sow_id = searchParams.get('sow_id');
@@ -24,9 +23,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { sow_id, section_title, content_text, sort_order } = data;
@@ -48,9 +46,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 
@@ -81,9 +78,8 @@ export async function PATCH(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

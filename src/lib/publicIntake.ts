@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getPool, getOrCreateSharedOrganizationId } from '@/lib/db';
 import { isRateLimited, clientKeyFromRequest } from '@/lib/rateLimit';
 
 /**
@@ -61,15 +60,4 @@ export function intakeRateLimit(req: Request, bucket: string) {
     );
   }
   return null;
-}
-
-/**
- * The organization public submissions are filed under. v1 runs as a single
- * shared workspace, so this resolves to that one organization rather than
- * trusting anything the caller sends.
- */
-export async function resolveIntakeOrganizationId(): Promise<number | null> {
-  const pool = getPool();
-  if (!pool) return null;
-  return getOrCreateSharedOrganizationId(pool);
 }

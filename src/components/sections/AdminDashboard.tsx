@@ -9,8 +9,6 @@ import CrmDashboardHeader from '../crm/CrmDashboardHeader';
 import CrmLeadsList from '../crm/CrmLeadsList';
 import CrmLeadDetailView from '../crm/CrmLeadDetailView';
 import CrmSubscribersList from '../crm/CrmSubscribersList';
-import CrmTeamPanel from '../crm/CrmTeamPanel';
-import CrmTasksBoard from '../crm/CrmTasksBoard';
 import CrmInsightsPanel from '../crm/CrmInsightsPanel';
 import CrmLeadIntelligence from '../crm/CrmLeadIntelligence';
 import CrmSowWorkspace from '../crm/CrmSowWorkspace';
@@ -49,7 +47,6 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
 
   // User session state
   const [currentUser, setCurrentUser] = useState<{ email?: string; username: string; role: string; name: string } | null>(null);
-  const [crmUsers, setCrmUsers] = useState<any[]>([]);
 
   // Security blocked count and live event logging
   const [securityBlockedCount, setSecurityBlockedCount] = useState(0);
@@ -79,37 +76,8 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
         parsedUser.username = parsedUser.email?.split('@')[0] || parsedUser.name?.toLowerCase().replace(/\s/g, '') || 'admin';
       }
       setCurrentUser(parsedUser);
-      if (parsedUser.role === 'Developer') {
-        setActiveSubTab('my-tasks');
-      } else {
-        setActiveSubTab('overview');
-      }
+      setActiveSubTab('overview');
       
-      const storedUsers = localStorage.getItem('crm_users');
-      if (storedUsers) {
-        let users = JSON.parse(storedUsers);
-        // Wipe legacy dummy data if it exists
-        if (users.some((u: any) => u.username === 'gulam' || u.username === 'sulthan')) {
-          users = [{
-            username: parsedUser.username,
-            role: parsedUser.role || 'System Admin',
-            name: parsedUser.name || 'System Admin',
-            hash: 'xxx'
-          }];
-          localStorage.setItem('crm_users', JSON.stringify(users));
-        }
-        setCrmUsers(users);
-      } else {
-        const users = [{
-          username: parsedUser.username,
-          role: parsedUser.role || 'System Admin',
-          name: parsedUser.name || 'System Admin',
-          hash: 'xxx'
-        }];
-        localStorage.setItem('crm_users', JSON.stringify(users));
-        setCrmUsers(users);
-      }
-
       setSecurityBlockedCount(Number(sessionStorage.getItem('blocked_attempts_count') || 0));
 
       const handleBlockedAttempt = (e: Event) => {
@@ -385,16 +353,6 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
   };
 
   const filteredLeads = leads.filter(l => {
-    const isDev = currentUser?.role === 'Developer';
-    if (isDev) {
-      const exec = (l.assigned_executive || '').toLowerCase().trim();
-      const name = (currentUser?.name || '').toLowerCase().trim();
-      const user = (currentUser?.username || '').toLowerCase().trim();
-      if (exec !== name && exec !== user) {
-        return false;
-      }
-    }
-
     const matchesSearch =
       l.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       l.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -449,8 +407,7 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
         
         if (json.leads) setLeads(json.leads);
         if (json.subscribers) setSubscribers(json.subscribers);
-        if (json.tasks) localStorage.setItem('crm_developer_tasks', JSON.stringify(json.tasks));
-        alert('Database backup restored successfully into active session memory!');
+        alert('Backup loaded into the current view only — nothing has been written to the database.');
       } catch (err) {
         alert('Failed to parse backup JSON file.');
       }
@@ -558,12 +515,7 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
                     
                     {/* SAAS ADMINISTRATION PANELS */}
 
-                    {activeSubTab === 'team' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">Team Collaboration</h1></div>
-                        <CrmTeamPanel currentUser={currentUser} crmUsers={crmUsers} setCrmUsers={setCrmUsers} />
-                      </div>
-                    )}
+                    
 
 
 
@@ -579,12 +531,7 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
                       <FinanceWorkspace />
                     )}
                     
-                    {activeSubTab === 'my-tasks' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">Developer Tasks</h1></div>
-                        <CrmTasksBoard currentUser={currentUser} leads={leads} />
-                      </div>
-                    )}
+                    
                     
                     {activeSubTab === 'blogs' && (
                       <div className="space-y-6">

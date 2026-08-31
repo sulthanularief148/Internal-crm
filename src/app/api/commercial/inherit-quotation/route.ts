@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import { getPool } from '@/lib/db';
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
     
     try {

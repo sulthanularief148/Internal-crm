@@ -3,12 +3,11 @@ import {
   insertCompanyResearch, fetchCompanyResearchList, 
   updateCompanyResearch, deleteCompanyResearch 
 } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 // 1. GET: Retrieval of researched companies list (Search, Filter, Sort, Pagination supported)
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get('search') || '';
@@ -19,7 +18,7 @@ export async function GET(req: Request) {
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '10');
 
-    let list = await fetchCompanyResearchList(tenantId);
+    let list = await fetchCompanyResearchList();
 
     // Search filter
     if (search) {
@@ -83,9 +82,8 @@ export async function GET(req: Request) {
 
 // 2. POST: Create a new company research profile
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { company_name, website } = data;
@@ -96,7 +94,7 @@ export async function POST(req: Request) {
 
     let cleanWebsite = website.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/i, '');
 
-    const result = await insertCompanyResearch(tenantId, {
+    const result = await insertCompanyResearch({
       company_name: company_name.trim(),
       website: cleanWebsite,
       industry: data.industry,
@@ -127,9 +125,8 @@ export async function POST(req: Request) {
 
 // 3. PATCH: Update an existing company research profile
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 
@@ -152,7 +149,7 @@ export async function PATCH(req: Request) {
       }
     });
 
-    const result = await updateCompanyResearch(tenantId, parseInt(id), updates);
+    const result = await updateCompanyResearch(parseInt(id), updates);
 
     if (result.success) {
       return NextResponse.json({ message: 'Company research updated successfully.', success: true, db: result.db }, { status: 200 });
@@ -167,9 +164,8 @@ export async function PATCH(req: Request) {
 
 // 4. DELETE: Remove a company research profile
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const idString = searchParams.get('id');
@@ -178,7 +174,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'Missing record identifier.' }, { status: 400 });
     }
 
-    await deleteCompanyResearch(tenantId, parseInt(idString));
+    await deleteCompanyResearch(parseInt(idString));
     return NextResponse.json({ message: 'Company research entry deleted successfully.', success: true }, { status: 200 });
   } catch (err: any) {
     console.error('❌ DELETE /api/company-research error:', err);

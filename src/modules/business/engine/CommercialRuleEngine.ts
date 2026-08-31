@@ -21,14 +21,13 @@ export class CommercialRuleEngine {
     /**
      * Loads all active commercial rules from the database.
      */
-    static async getActiveRules(tenantId: number): Promise<CommercialRule[]> {
+    static async getActiveRules(): Promise<CommercialRule[]> {
         const pool = getPool();
         if (!pool) return [];
         
         try {
             const [rows] = await pool.execute(
-                'SELECT * FROM commercial_rules WHERE tenant_id = ? AND status = "Active"',
-                [tenantId]
+                'SELECT * FROM commercial_rules WHERE status = "Active"'
             );
             return (rows as any[]).map(row => ({
                 ...row,
@@ -44,8 +43,8 @@ export class CommercialRuleEngine {
     /**
      * Evaluates a specific context against the rules engine and returns recommended actions.
      */
-    static async evaluateContext(tenantId: number, context: RuleEvaluationContext): Promise<any[]> {
-        const rules = await this.getActiveRules(tenantId);
+    static async evaluateContext(context: RuleEvaluationContext): Promise<any[]> {
+        const rules = await this.getActiveRules();
         const recommendations: any[] = [];
 
         for (const rule of rules) {

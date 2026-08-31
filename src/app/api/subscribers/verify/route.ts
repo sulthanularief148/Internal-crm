@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { verifySubscriber } from '@/lib/db';
 import { sendWelcomeNewsletterEmail } from '@/lib/mail';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const token = searchParams.get('token');
@@ -36,7 +35,7 @@ export async function GET(req: Request) {
       );
     }
 
-    const result = await verifySubscriber(tenantId, token);
+    const result = await verifySubscriber(token);
 
     if (result.success && result.subscriber) {
       // Send welcome email

@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -32,9 +31,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { company_research_id, proposal_id, quotation_id, sow_id, contract_type, prepared_by } = data;
@@ -65,9 +63,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 

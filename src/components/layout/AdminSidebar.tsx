@@ -95,12 +95,7 @@ export default function AdminSidebar({
           <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-5">Content</div>
           <button onClick={() => handleNav('blogs')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'blogs' ? 'bg-indigo-600/20 text-indigo-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>✍️ Blog &amp; Insights</button>
 
-          {(currentUser?.role === 'Admin' || currentUser?.role === 'Owner') && (
-            <>
-              <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-5">Administration</div>
-          <button onClick={() => handleNav('team')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'team' ? 'bg-emerald-600/20 text-emerald-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>👥 Team</button>
-            </>
-          )}
+          
         </div>
 
         <div className="p-4 border-t border-white/5 space-y-3 bg-[#0a0c10]">

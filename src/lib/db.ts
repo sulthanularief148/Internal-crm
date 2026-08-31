@@ -32,30 +32,6 @@ export function getPool() {
   return null;
 }
 
-// ─── SHARED WORKSPACE (v1) ──────────────────────────────────────────
-// v1 ships as a single shared workspace: every signup joins the same
-// organization instead of creating an isolated one. Most of the data
-// layer accepts a tenantId but does not yet filter by it end-to-end,
-// so real multi-tenant isolation is not safe to expose publicly yet.
-// This keeps behavior correct (one shared org = no isolation boundary
-// to leak across) until proper per-tenant scoping ships.
-const SHARED_ORG_SLUG = 'webfarm';
-
-export async function getOrCreateSharedOrganizationId(pool: mysql.Pool): Promise<number> {
-  const [existing]: any = await pool.execute('SELECT id FROM organizations WHERE slug = ?', [SHARED_ORG_SLUG]);
-  if (existing.length > 0) return existing[0].id;
-
-  const [anyOrg]: any = await pool.execute('SELECT id FROM organizations ORDER BY id ASC LIMIT 1');
-  if (anyOrg.length > 0) return anyOrg[0].id;
-
-  const timestamp = new Date().toISOString();
-  const [result]: any = await pool.execute(
-    'INSERT INTO organizations (name, slug, plan, status, created_at) VALUES (?, ?, ?, ?, ?)',
-    ['WebFarm Workspace', SHARED_ORG_SLUG, 'Trial', 'Active', timestamp]
-  );
-  return result.insertId;
-}
-
 // Helper to generate IDs
 export function generateId(prefix: string): string {
   const chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -68,7 +44,7 @@ export function generateId(prefix: string): string {
 
 // ─── LEADS OPERATIONS ───────────────────────────────────────────────
 
-export async function insertLead(tenantId: number, data: {
+export async function insertLead(data: {
   name: string;
   company_name?: string;
   job_title?: string;
@@ -146,11 +122,11 @@ export async function insertLead(tenantId: number, data: {
 // Helper to generate IDs
 // ─── LEADS OPERATIONS ───────────────────────────────────────────────
 
-export async function fetchLeadsList(tenantId: number) {
+export async function fetchLeadsList() {
     const activePool = getPool();
     if (activePool) {
         try {
-          const [rows] = await activePool.execute('SELECT * FROM leads WHERE tenant_id = ? ORDER BY created_at DESC', [tenantId]);
+          const [rows] = await activePool.execute('SELECT * FROM leads ORDER BY created_at DESC');
           return rows as any[];
         } catch (err) {
           console.error('❌ MySQL leads fetch failed, using JSON backup:', err);
@@ -159,8 +135,7 @@ export async function fetchLeadsList(tenantId: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateLead(
-  tenantId: number, id: number,
+export async function updateLead(id: number,
   updates: {
     status?: string;
     priority?: string;
@@ -196,7 +171,7 @@ export async function updateLead(
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteLeadById(tenantId: number, id: number) {
+export async function deleteLeadById(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -211,7 +186,7 @@ export async function deleteLeadById(tenantId: number, id: number) {
 
 // ─── SUBSCRIBERS OPERATIONS ─────────────────────────────────────────
 
-export async function insertSubscriber(tenantId: number, data: { name: string; email: string; gdpr_consent: boolean }) {
+export async function insertSubscriber(data: { name: string; email: string; gdpr_consent: boolean }) {
     const activePool = getPool();
     const subscriber_id = generateId('WF-SUB');
     const opt_in_token = generateId('WF-TOKEN') + Date.now().toString(36);
@@ -233,7 +208,7 @@ export async function insertSubscriber(tenantId: number, data: { name: string; e
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function verifySubscriber(tenantId: number, token: string) {
+export async function verifySubscriber(token: string) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -253,7 +228,7 @@ export async function verifySubscriber(tenantId: number, token: string) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchSubscribersList(tenantId: number) {
+export async function fetchSubscribersList() {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -266,7 +241,7 @@ export async function fetchSubscribersList(tenantId: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteSubscriberById(tenantId: number, id: number) {
+export async function deleteSubscriberById(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -281,35 +256,9 @@ export async function deleteSubscriberById(tenantId: number, id: number) {
 
 // ─── BACKWARD COMPATIBILITY MAPPINGS FOR INQUIRIES ───────────────────
 
-export async function insertInquiry(tenantId: number, data: {
-  name: string;
-  email: string;
-  phone?: string;
-  budget: string;
-  description: string;
-  product?: string;
-}) {
-  return insertLead(tenantId, {
-    name: data.name,
-    email: data.email,
-    phone: data.phone,
-    budget: data.budget,
-    description: data.description,
-    service_required: data.product || 'Software Consultation'
-  });
-}
-
-export async function fetchInquiriesList(tenantId: number) {
-  return fetchLeadsList(tenantId);
-}
-
-export async function deleteInquiryById(tenantId: number, id: number) {
-  return deleteLeadById(tenantId, id);
-}
-
 // ─── BLOGS OPERATIONS ───────────────────────────────────────────────
 
-export async function fetchBlogsList(tenantId: number) {
+export async function fetchBlogsList() {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -322,20 +271,7 @@ export async function fetchBlogsList(tenantId: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchBlogBySlug(tenantId: number, slug: string) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows]: any = await activePool.execute('SELECT * FROM blogs WHERE slug = ?', [slug]);
-          if (rows.length > 0) return rows[0];
-        } catch (err) {
-          console.error('❌ MySQL blog by slug fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function insertBlogPost(tenantId: number, data: {
+export async function insertBlogPost(data: {
   slug: string;
   title: string;
   category: string;
@@ -368,8 +304,7 @@ export async function insertBlogPost(tenantId: number, data: {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateBlogPost(
-  tenantId: number, id: number,
+export async function updateBlogPost(id: number,
   updates: {
     title?: string;
     category?: string;
@@ -408,7 +343,7 @@ export async function updateBlogPost(
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteBlogPostById(tenantId: number, id: number) {
+export async function deleteBlogPostById(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -421,39 +356,7 @@ export async function deleteBlogPostById(tenantId: number, id: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function logBlogView(
-  tenantId: number, slug: string,
-  details: {
-    ip_address?: string;
-    country?: string;
-    browser?: string;
-    device?: string;
-    referer?: string;
-  }
-) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          await activePool.execute('UPDATE blogs SET views = views + 1 WHERE slug = ?', [slug]);
-          
-          const query = `
-        INSERT INTO blog_analytics (slug, ip_address, country, browser, device, referer, timestamp)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `;
-          await activePool.execute(query, [
-            slug, details.ip_address || null, details.country || null,
-            details.browser || null, details.device || null, details.referer || null, timestamp
-          ]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL logBlogView failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchBlogAnalyticsStats(tenantId: number) {
+export async function fetchBlogAnalyticsStats() {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -469,176 +372,11 @@ export async function fetchBlogAnalyticsStats(tenantId: number) {
 
 // ─── WEBSITE AUDITS OPERATIONS ─────────────────────────────────────
 
-export async function insertAudit(tenantId: number, data: {
-  lead_id: string | null;
-  website_url: string;
-  health_score: number;
-  scores: string; // JSON string
-  checks: string; // JSON string
-  ai_summary: string;
-  ai_recommendations: string; // JSON string
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO website_audits (lead_id, website_url, health_score, scores, checks, ai_summary, ai_recommendations, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.lead_id || null, data.website_url, data.health_score,
-            data.scores, data.checks, data.ai_summary, data.ai_recommendations, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL website_audits insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchAuditsList(tenantId: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows] = await activePool.execute('SELECT * FROM website_audits ORDER BY created_at DESC');
-          return rows as any[];
-        } catch (err) {
-          console.error('❌ MySQL website_audits fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchAuditById(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows]: any = await activePool.execute('SELECT * FROM website_audits WHERE id = ?', [id]);
-          if (rows.length > 0) return rows[0];
-        } catch (err) {
-          console.error('❌ MySQL website_audit by id fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteAuditById(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM website_audits WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL website_audit delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
 // ─── COMPANY INTELLIGENCE OPERATIONS ────────────────────────────────
-
-export async function insertCompanyIntel(tenantId: number, data: {
-  website_url: string;
-  company_name?: string;
-  industry?: string;
-  country?: string;
-  priority?: string;
-  notes?: string;
-  linkedin_page?: string;
-  founder?: string;
-  ceo?: string;
-  company_size?: string;
-  proposal_status?: string;
-  last_contact?: string;
-  next_follow_up?: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO company_intelligence (
-          website_url, company_name, industry, country, priority, notes,
-          linkedin_page, founder, ceo, company_size, proposal_status, last_contact, next_follow_up, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.website_url, data.company_name || null, data.industry || null, data.country || null,
-            data.priority || 'Medium', data.notes || null, data.linkedin_page || null, data.founder || null,
-            data.ceo || null, data.company_size || null, data.proposal_status || 'Not Started',
-            data.last_contact || null, data.next_follow_up || null, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL company_intelligence insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchCompanyIntelList(tenantId: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows] = await activePool.execute('SELECT * FROM company_intelligence ORDER BY created_at DESC');
-          return rows as any[];
-        } catch (err) {
-          console.error('❌ MySQL company_intelligence fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function updateCompanyIntel(tenantId: number, website_url: string, updates: Partial<{
-  company_name: string;
-  industry: string;
-  country: string;
-  priority: string;
-  notes: string;
-  linkedin_page: string;
-  founder: string;
-  ceo: string;
-  company_size: string;
-  proposal_status: string;
-  last_contact: string;
-  next_follow_up: string;
-}>) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const keys = Object.keys(updates);
-          if (keys.length > 0) {
-            const setClause = keys.map(k => `${k} = ?`).join(', ');
-            const values = Object.values(updates);
-            const query = `UPDATE company_intelligence SET ${setClause} WHERE website_url = ?`;
-            await activePool.execute(query, [...values, website_url]);
-            return { success: true, db: 'MySQL' };
-          }
-        } catch (err) {
-          console.error('❌ MySQL company_intelligence update failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteCompanyIntel(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM company_intelligence WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL company_intelligence delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
 
 // ─── COMPANY RESEARCH OPERATIONS ────────────────────────────────────
 
-export async function insertCompanyResearch(tenantId: number, data: {
+export async function insertCompanyResearch(data: {
   company_name: string;
   website: string;
   industry?: string;
@@ -677,7 +415,7 @@ export async function insertCompanyResearch(tenantId: number, data: {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchCompanyResearchList(tenantId: number) {
+export async function fetchCompanyResearchList() {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -690,7 +428,7 @@ export async function fetchCompanyResearchList(tenantId: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateCompanyResearch(tenantId: number, id: number, updates: Partial<{
+export async function updateCompanyResearch(id: number, updates: Partial<{
   company_name: string;
   website: string;
   industry: string;
@@ -725,7 +463,7 @@ export async function updateCompanyResearch(tenantId: number, id: number, update
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteCompanyResearch(tenantId: number, id: number) {
+export async function deleteCompanyResearch(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -740,101 +478,9 @@ export async function deleteCompanyResearch(tenantId: number, id: number) {
 
 // ─── COMPANY AUDITS OPERATIONS ──────────────────────────────────────
 
-export async function insertCompanyAudit(tenantId: number, data: {
-  company_research_id: number;
-  version: number;
-  audit_date: string;
-  score: number;
-  branding: number;
-  ux: number;
-  seo: number;
-  performance: number;
-  business: number;
-  security: number;
-  technical: number;
-  summary: string;
-  recommendations: string; // JSON String
-  pdf_path?: string;
-  screenshot_path_desktop?: string;
-  screenshot_path_mobile?: string;
-  created_by?: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO company_audits (
-          company_research_id, version, audit_date, score, branding, ux, seo,
-          performance, business, security, technical, summary, recommendations,
-          pdf_path, screenshot_path_desktop, screenshot_path_mobile, created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.company_research_id, data.version, data.audit_date, data.score,
-            data.branding, data.ux, data.seo, data.performance, data.business, data.security, data.technical,
-            data.summary, data.recommendations, data.pdf_path || null,
-            data.screenshot_path_desktop || null, data.screenshot_path_mobile || null,
-            data.created_by || null, timestamp, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL company_audits insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchCompanyAuditsByResearchId(tenantId: number, researchId: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows] = await activePool.execute(
-            'SELECT * FROM company_audits WHERE company_research_id = ? ORDER BY version DESC, created_at DESC',
-            [researchId]
-          );
-          return rows as any[];
-        } catch (err) {
-          console.error('❌ MySQL company_audits fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchLatestCompanyAudit(tenantId: number, researchId: number) {
-  const list = await fetchCompanyAuditsByResearchId(tenantId, researchId);
-  return Array.isArray(list) && list.length > 0 ? list[0] : null;
-}
-
-export async function fetchAllCompanyAudits(tenantId: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          const [rows] = await activePool.execute('SELECT * FROM company_audits ORDER BY created_at DESC');
-          return rows as any[];
-        } catch (err) {
-          console.error('❌ MySQL company_audits fetch all failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteCompanyAudit(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM company_audits WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL company_audits delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
 // ─── COMPANY CONTACTS OPERATIONS ────────────────────────────────────
 
-export async function insertCompanyContact(tenantId: number, data: {
+export async function insertCompanyContact(data: {
   company_research_id: number;
   full_name: string;
   designation: string;
@@ -870,7 +516,7 @@ export async function insertCompanyContact(tenantId: number, data: {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchCompanyContacts(tenantId: number, companyResearchId?: number) {
+export async function fetchCompanyContacts(companyResearchId?: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -888,7 +534,7 @@ export async function fetchCompanyContacts(tenantId: number, companyResearchId?:
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateCompanyContact(tenantId: number, id: number, updates: Partial<{
+export async function updateCompanyContact(id: number, updates: Partial<{
   full_name: string;
   designation: string;
   email: string;
@@ -919,7 +565,7 @@ export async function updateCompanyContact(tenantId: number, id: number, updates
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteCompanyContact(tenantId: number, id: number) {
+export async function deleteCompanyContact(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -935,325 +581,15 @@ export async function deleteCompanyContact(tenantId: number, id: number) {
 
 // ─── COMMUNICATION LOGS OPERATIONS ──────────────────────────────────
 
-export async function insertCommunicationLog(tenantId: number, data: {
-  contact_id: number;
-  activity_date: string;
-  activity_type: string;
-  summary: string;
-  outcome?: string;
-  next_action?: string;
-  created_by: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO communication_logs (
-          contact_id, activity_date, activity_type, summary, outcome, next_action, created_by, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.contact_id, data.activity_date, data.activity_type, data.summary,
-            data.outcome || null, data.next_action || null, data.created_by, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL communication_logs insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchCommunicationLogs(tenantId: number, contactId?: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          if (contactId) {
-            const [rows] = await activePool.execute('SELECT * FROM communication_logs WHERE contact_id = ? ORDER BY activity_date DESC, created_at DESC', [contactId]);
-            return rows as any[];
-          } else {
-            const [rows] = await activePool.execute('SELECT * FROM communication_logs ORDER BY activity_date DESC, created_at DESC');
-            return rows as any[];
-          }
-        } catch (err) {
-          console.error('❌ MySQL communication_logs fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteCommunicationLog(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM communication_logs WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL communication_logs delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-
 // ─── FOLLOW-UPS OPERATIONS ──────────────────────────────────────────
-
-export async function insertFollowup(tenantId: number, data: {
-  company_research_id: number;
-  contact_id?: number;
-  followup_date: string;
-  priority?: string;
-  notes?: string;
-  status?: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO followups (
-          company_research_id, contact_id, followup_date, priority, notes, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.company_research_id, data.contact_id || null, data.followup_date,
-            data.priority || 'Medium', data.notes || null, data.status || 'Upcoming', timestamp, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL followups insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchFollowups(tenantId: number, companyResearchId?: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          if (companyResearchId) {
-            const [rows] = await activePool.execute('SELECT * FROM followups WHERE company_research_id = ? ORDER BY followup_date ASC', [companyResearchId]);
-            return rows as any[];
-          } else {
-            const [rows] = await activePool.execute('SELECT * FROM followups ORDER BY followup_date ASC');
-            return rows as any[];
-          }
-        } catch (err) {
-          console.error('❌ MySQL followups fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function updateFollowup(tenantId: number, id: number, updates: Partial<{
-  followup_date: string;
-  priority: string;
-  notes: string;
-  status: string;
-}>) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    const fullUpdates = { ...updates, updated_at: timestamp };
-    if (activePool) {
-        try {
-          const keys = Object.keys(fullUpdates);
-          if (keys.length > 0) {
-            const setClause = keys.map(k => `${k} = ?`).join(', ');
-            const values = Object.values(fullUpdates);
-            const query = `UPDATE followups SET ${setClause} WHERE id = ?`;
-            await activePool.execute(query, [...values, id]);
-            return { success: true, db: 'MySQL' };
-          }
-        } catch (err) {
-          console.error('❌ MySQL followups update failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteFollowup(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM followups WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL followups delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
 
 // ─── MEETING NOTES OPERATIONS ───────────────────────────────────────
 
-export async function insertMeetingNotes(tenantId: number, data: {
-  company_research_id: number;
-  contact_id?: number;
-  meeting_date: string;
-  meeting_type?: string;
-  attendees?: string;
-  summary: string;
-  requirements?: string;
-  pain_points?: string;
-  budget_notes?: string;
-  timeline?: string;
-  next_steps?: string;
-  outcome?: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO meeting_notes (
-          company_research_id, contact_id, meeting_date, meeting_type, attendees,
-          summary, requirements, pain_points, budget_notes, timeline, next_steps, outcome, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.company_research_id, data.contact_id || null, data.meeting_date,
-            data.meeting_type || 'Video Meeting', data.attendees || null, data.summary,
-            data.requirements || null, data.pain_points || null, data.budget_notes || null,
-            data.timeline || null, data.next_steps || null, data.outcome || null, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL meeting_notes insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchMeetingNotes(tenantId: number, companyResearchId?: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          if (companyResearchId) {
-            const [rows] = await activePool.execute('SELECT * FROM meeting_notes WHERE company_research_id = ? ORDER BY meeting_date DESC, created_at DESC', [companyResearchId]);
-            return rows as any[];
-          } else {
-            const [rows] = await activePool.execute('SELECT * FROM meeting_notes ORDER BY meeting_date DESC, created_at DESC');
-            return rows as any[];
-          }
-        } catch (err) {
-          console.error('❌ MySQL meeting_notes fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteMeetingNotes(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM meeting_notes WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL meeting_notes delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
 // ─── PROPOSALS OPERATIONS ───────────────────────────────────────────
-
-export async function insertProposal(tenantId: number, data: {
-  company_research_id: number;
-  proposal_number: string;
-  version?: number;
-  status?: string;
-  proposal_value?: number;
-  content_json: string;
-  pdf_path?: string;
-  notes?: string;
-  created_by: string;
-}) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    if (activePool) {
-        try {
-          const query = `
-        INSERT INTO proposals (
-          company_research_id, proposal_number, version, status, proposal_value,
-          content_json, pdf_path, notes, created_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `;
-          const [result]: any = await activePool.execute(query, [
-            data.company_research_id, data.proposal_number, data.version || 1,
-            data.status || 'Draft', data.proposal_value || 0, data.content_json,
-            data.pdf_path || null, data.notes || null, data.created_by, timestamp, timestamp
-          ]);
-          return { success: true, id: result.insertId, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL proposals insert failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function fetchProposals(tenantId: number, companyResearchId?: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          if (companyResearchId) {
-            const [rows] = await activePool.execute('SELECT * FROM proposals WHERE company_research_id = ? ORDER BY version DESC, created_at DESC', [companyResearchId]);
-            return rows as any[];
-          } else {
-            const [rows] = await activePool.execute('SELECT * FROM proposals ORDER BY created_at DESC');
-            return rows as any[];
-          }
-        } catch (err) {
-          console.error('❌ MySQL proposals fetch failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function updateProposal(tenantId: number, id: number, updates: Partial<{
-  status: string;
-  proposal_value: number;
-  content_json: string;
-  pdf_path: string;
-  notes: string;
-}>) {
-    const activePool = getPool();
-    const timestamp = new Date().toISOString();
-    const fullUpdates = { ...updates, updated_at: timestamp };
-    if (activePool) {
-        try {
-          const keys = Object.keys(fullUpdates);
-          if (keys.length > 0) {
-            const setClause = keys.map(k => `${k} = ?`).join(', ');
-            const values = Object.values(fullUpdates);
-            const query = `UPDATE proposals SET ${setClause} WHERE id = ?`;
-            await activePool.execute(query, [...values, id]);
-            return { success: true, db: 'MySQL' };
-          }
-        } catch (err) {
-          console.error('❌ MySQL proposals update failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
-
-export async function deleteProposal(tenantId: number, id: number) {
-    const activePool = getPool();
-    if (activePool) {
-        try {
-          await activePool.execute('DELETE FROM proposals WHERE id = ?', [id]);
-          return { success: true, db: 'MySQL' };
-        } catch (err) {
-          console.error('❌ MySQL proposals delete failed, using JSON backup:', err);
-        }
-      }
-    throw new Error("Database connection failed or mock disabled");
-}
 
 // ─── COMPANY DOCUMENTS OPERATIONS (REUSABLE DOCUMENT ENGINE) ───────────────────
 
-export async function insertCompanyDocument(tenantId: number, data: {
+export async function insertCompanyDocument(data: {
   company_research_id: number;
   document_type: string;
   document_number: string;
@@ -1288,7 +624,7 @@ export async function insertCompanyDocument(tenantId: number, data: {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchCompanyDocuments(tenantId: number, companyResearchId?: number, documentType?: string) {
+export async function fetchCompanyDocuments(companyResearchId?: number, documentType?: string) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1312,7 +648,7 @@ export async function fetchCompanyDocuments(tenantId: number, companyResearchId?
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateCompanyDocument(tenantId: number, id: number, updates: Partial<{
+export async function updateCompanyDocument(id: number, updates: Partial<{
   status: string;
   document_value: number;
   content_json: string;
@@ -1339,7 +675,7 @@ export async function updateCompanyDocument(tenantId: number, id: number, update
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function deleteCompanyDocument(tenantId: number, id: number) {
+export async function deleteCompanyDocument(id: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1353,7 +689,7 @@ export async function deleteCompanyDocument(tenantId: number, id: number) {
 }
 
 // ─── PRICING CATALOG OPERATIONS ─────────────────────────────────────
-export async function fetchPricingCatalog(tenantId: number) {
+export async function fetchPricingCatalog() {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1367,7 +703,7 @@ export async function fetchPricingCatalog(tenantId: number) {
 }
 
 // ─── QUOTATIONS OPERATIONS ──────────────────────────────────────────
-export async function fetchQuotations(tenantId: number, companyResearchId?: number) {
+export async function fetchQuotations(companyResearchId?: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1384,7 +720,7 @@ export async function fetchQuotations(tenantId: number, companyResearchId?: numb
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function insertQuotation(tenantId: number, data: any) {
+export async function insertQuotation(data: any) {
     const activePool = getPool();
     const timestamp = new Date().toISOString();
     if (activePool) {
@@ -1408,7 +744,7 @@ export async function insertQuotation(tenantId: number, data: any) {
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function updateQuotation(tenantId: number, id: number, updates: any) {
+export async function updateQuotation(id: number, updates: any) {
     const activePool = getPool();
     const timestamp = new Date().toISOString();
     const fullUpdates = { ...updates, updated_at: timestamp };
@@ -1430,7 +766,7 @@ export async function updateQuotation(tenantId: number, id: number, updates: any
 }
 
 // ─── QUOTATION ITEMS & MILESTONES ───────────────────────────────────
-export async function fetchQuotationItems(tenantId: number, quotationId: number) {
+export async function fetchQuotationItems(quotationId: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1443,7 +779,7 @@ export async function fetchQuotationItems(tenantId: number, quotationId: number)
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function replaceQuotationItems(tenantId: number, quotationId: number, items: any[]) {
+export async function replaceQuotationItems(quotationId: number, items: any[]) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1464,7 +800,7 @@ export async function replaceQuotationItems(tenantId: number, quotationId: numbe
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function fetchQuotationMilestones(tenantId: number, quotationId: number) {
+export async function fetchQuotationMilestones(quotationId: number) {
     const activePool = getPool();
     if (activePool) {
         try {
@@ -1477,7 +813,7 @@ export async function fetchQuotationMilestones(tenantId: number, quotationId: nu
     throw new Error("Database connection failed or mock disabled");
 }
 
-export async function replaceQuotationMilestones(tenantId: number, quotationId: number, milestones: any[]) {
+export async function replaceQuotationMilestones(quotationId: number, milestones: any[]) {
     const activePool = getPool();
     if (activePool) {
         try {

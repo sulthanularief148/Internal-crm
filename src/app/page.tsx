@@ -35,22 +35,13 @@ export default function Home() {
             The ultimate glassmorphic dashboard for your CRM, Projects, Finance, and Lead Intelligence. Fully animated, deeply integrated.
           </p>
 
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link href="/register">
-              <motion.button 
+          {/* CTA — internal tool: sign in only, no public signup */}
+          <div className="flex items-center justify-center">
+            <Link href="/login">
+              <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 className="px-8 py-4 rounded-full bg-white text-gray-900 font-bold tracking-wide shadow-[0_0_40px_rgba(255,255,255,0.3)] transition"
-              >
-                Get Started for Free
-              </motion.button>
-            </Link>
-            <Link href="/login">
-              <motion.button 
-                whileHover={{ scale: 1.05, backgroundColor: "rgba(255,255,255,0.15)" }}
-                whileTap={{ scale: 0.95 }}
-                className="px-8 py-4 rounded-full bg-white/5 backdrop-blur-md border border-white/20 text-white font-medium hover:bg-white/10 transition"
               >
                 Sign In to Portal
               </motion.button>

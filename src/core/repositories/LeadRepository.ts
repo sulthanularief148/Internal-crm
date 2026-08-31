@@ -54,20 +54,20 @@ export interface LeadUpdateData {
 }
 
 export class LeadRepository {
-  static async fetchLeads(tenantId: number, limit = 500) {
-    const rows = await fetchLeadsList(tenantId);
+  static async fetchLeads(limit = 500) {
+    const rows = await fetchLeadsList();
     return Array.isArray(rows) ? rows.slice(0, limit) : rows;
   }
 
-  static async createLead(tenantId: number, data: LeadInsertData) {
-    return insertLead(tenantId, data);
+  static async createLead(data: LeadInsertData) {
+    return insertLead(data);
   }
 
-  static async updateLead(tenantId: number, id: number, updates: LeadUpdateData) {
-    return dbUpdateLead(tenantId, id, updates);
+  static async updateLead(id: number, updates: LeadUpdateData) {
+    return dbUpdateLead(id, updates);
   }
 
-  static async deleteLead(tenantId: number, id: number) {
-    return deleteLeadById(tenantId, id);
+  static async deleteLead(id: number) {
+    return deleteLeadById(id);
   }
 }

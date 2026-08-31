@@ -7,12 +7,12 @@ export class CommercialProposalService {
      * Automatically generates a Proposal based on the entire Commercial History.
      * Inherits from Company Intel, Opportunity, and Meeting Notes.
      */
-    static async generateProposal(tenantId: number, companyResearchId: number, meetingId: number) {
+    static async generateProposal(companyResearchId: number, meetingId: number) {
         const pool = getPool();
         if (!pool) throw new Error("Database unavailable");
 
         // 1. Fetch inherited context
-        const [[customer]] = await pool.execute('SELECT * FROM company_research WHERE id = ? AND tenant_id = ?', [companyResearchId, tenantId]) as any;
+        const [[customer]] = await pool.execute('SELECT * FROM company_research WHERE id = ?', [companyResearchId]) as any;
         const [[meeting]] = await pool.execute('SELECT * FROM meeting_notes WHERE id = ? AND company_research_id = ?', [meetingId, companyResearchId]) as any;
         
         let intelNotes = '';
@@ -62,7 +62,7 @@ export class CommercialProposalService {
         // For now, we will pass customerId directly since the original code did it, but it might fail foreign key constraints if customerId != company_research_id.
         // Let's assume companyResearchId is used directly here
         const result = await pool.execute(query, [
-            tenantId, 
+
             companyResearchId, 
             proposalNumber,
             0, // Value will be calculated when Quotation is attached

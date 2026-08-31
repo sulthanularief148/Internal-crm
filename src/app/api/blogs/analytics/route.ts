@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
 import { fetchBlogAnalyticsStats } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
-    const stats = await fetchBlogAnalyticsStats(tenantId);
+    const stats = await fetchBlogAnalyticsStats();
     return NextResponse.json(stats, { status: 200 });
   } catch (err: any) {
     console.error('❌ GET /api/blogs/analytics error:', err);

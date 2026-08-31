@@ -3,90 +3,6 @@ import mysql from 'mysql2/promise';
 export async function initTables(activePool: mysql.Pool) {
   try {
 
-    // Create organizations table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS organizations (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(255) NOT NULL,
-        slug VARCHAR(255) UNIQUE NOT NULL,
-        domain VARCHAR(255) NULL,
-        logo_url VARCHAR(255) NULL,
-        primary_color VARCHAR(50) DEFAULT '#0ea5e9',
-        plan VARCHAR(50) DEFAULT 'Trial',
-        stripe_customer_id VARCHAR(100) NULL,
-        subscription_id VARCHAR(100) NULL,
-        current_period_end VARCHAR(50) NULL,
-        trial_end VARCHAR(50) NULL,
-        status VARCHAR(50) DEFAULT 'Active',
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-    // Create billing_history table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS billing_history (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        invoice_id VARCHAR(100) NOT NULL,
-        amount DECIMAL(10, 2) NOT NULL,
-        currency VARCHAR(10) DEFAULT 'USD',
-        status VARCHAR(50) NOT NULL,
-        billing_reason VARCHAR(100) NULL,
-        paid_at VARCHAR(50) NULL,
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create tenant_integrations table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS tenant_integrations (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        provider VARCHAR(100) NOT NULL,
-        api_key VARCHAR(500) NOT NULL,
-        status VARCHAR(50) DEFAULT 'Active',
-        created_at VARCHAR(50) NOT NULL,
-        updated_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE CASCADE,
-        UNIQUE KEY unique_tenant_provider (tenant_id, provider)
-      )
-    `);
-
-    // Create api_keys table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS api_keys (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        name VARCHAR(255) NOT NULL,
-        key_hash VARCHAR(255) NOT NULL,
-        prefix VARCHAR(20) NOT NULL,
-        last_used_at VARCHAR(50) NULL,
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (tenant_id) REFERENCES organizations(id) ON DELETE CASCADE
-      )
-    `);
-
-
-
-    // Create users table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS users (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        organization_id INT NULL,
-        name VARCHAR(255) NOT NULL,
-        email VARCHAR(255) UNIQUE NOT NULL,
-        password_hash VARCHAR(255) NOT NULL,
-        role VARCHAR(50) DEFAULT 'Member',
-        status VARCHAR(50) DEFAULT 'Active',
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE CASCADE
-      )
-    `);
-
     // Create blogs table
     await activePool.execute(`
       CREATE TABLE IF NOT EXISTS blogs (
@@ -141,29 +57,6 @@ export async function initTables(activePool: mysql.Pool) {
       )
     `);
 
-    // Create company_intelligence table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS company_intelligence (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        website_url VARCHAR(255) UNIQUE NOT NULL,
-        company_name VARCHAR(255) NULL,
-        industry VARCHAR(100) NULL,
-        country VARCHAR(100) NULL,
-        priority VARCHAR(20) DEFAULT 'Medium',
-        notes TEXT NULL,
-        linkedin_page VARCHAR(255) NULL,
-        founder VARCHAR(255) NULL,
-        ceo VARCHAR(255) NULL,
-        company_size VARCHAR(50) NULL,
-        proposal_status VARCHAR(50) DEFAULT 'Not Started',
-        last_contact VARCHAR(50) NULL,
-        next_follow_up VARCHAR(50) NULL,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
     // Create company_research table
     await activePool.execute(`
       CREATE TABLE IF NOT EXISTS company_research (
@@ -188,35 +81,6 @@ export async function initTables(activePool: mysql.Pool) {
       )
     `);
 
-    // Create company_audits table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS company_audits (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        company_research_id INT NOT NULL,
-        version INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        audit_date VARCHAR(50) NOT NULL,
-        score INT NOT NULL,
-        branding INT NOT NULL,
-        ux INT NOT NULL,
-        seo INT NOT NULL,
-        performance INT NOT NULL,
-        business INT NOT NULL,
-        security INT NOT NULL,
-        technical INT NOT NULL,
-        summary TEXT NOT NULL,
-        recommendations TEXT NOT NULL,
-        pdf_path VARCHAR(255) NULL,
-        screenshot_path_desktop VARCHAR(255) NULL,
-        screenshot_path_mobile VARCHAR(255) NULL,
-        created_by VARCHAR(100) NULL,
-        created_at VARCHAR(50) NOT NULL,
-        updated_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (company_research_id) REFERENCES company_research(id) ON DELETE CASCADE
-      )
-    `);
-
     // Create company_contacts table
     await activePool.execute(`
       CREATE TABLE IF NOT EXISTS company_contacts (
@@ -233,42 +97,6 @@ export async function initTables(activePool: mysql.Pool) {
         pref_comm VARCHAR(50) NOT NULL DEFAULT 'LinkedIn',
         linkedin_stage VARCHAR(50) NOT NULL DEFAULT 'Connection Request',
         status VARCHAR(20) NOT NULL DEFAULT 'Active',
-        created_at VARCHAR(50) NOT NULL,
-        updated_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (company_research_id) REFERENCES company_research(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create communication_logs table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS communication_logs (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        contact_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        activity_date VARCHAR(50) NOT NULL,
-        activity_type VARCHAR(50) NOT NULL,
-        summary TEXT NOT NULL,
-        outcome TEXT NULL,
-        next_action TEXT NULL,
-        created_by VARCHAR(100) NOT NULL,
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (contact_id) REFERENCES company_contacts(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create followups table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS followups (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        company_research_id INT NOT NULL,
-        contact_id INT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        followup_date VARCHAR(50) NOT NULL,
-        priority VARCHAR(20) NOT NULL DEFAULT 'Medium',
-        notes TEXT NULL,
-        status VARCHAR(20) NOT NULL DEFAULT 'Upcoming',
         created_at VARCHAR(50) NOT NULL,
         updated_at VARCHAR(50) NOT NULL,
         FOREIGN KEY (company_research_id) REFERENCES company_research(id) ON DELETE CASCADE
@@ -298,26 +126,6 @@ export async function initTables(activePool: mysql.Pool) {
       )
     `);
     
-    // Create proposals table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS proposals (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        company_research_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        proposal_number VARCHAR(100) NOT NULL,
-        version INT NOT NULL DEFAULT 1,
-        status VARCHAR(50) NOT NULL DEFAULT 'Draft',
-        proposal_value DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
-        content_json TEXT NOT NULL,
-        pdf_path VARCHAR(255) NULL,
-        notes TEXT NULL,
-        created_by VARCHAR(100) NOT NULL,
-        created_at VARCHAR(50) NOT NULL,
-        updated_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (company_research_id) REFERENCES company_research(id) ON DELETE CASCADE
-      )
-    `);
     
     // Create company_documents table
     await activePool.execute(`
@@ -493,34 +301,6 @@ export async function initTables(activePool: mysql.Pool) {
       )
     `);
 
-    // Create sow_versions table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS sow_versions (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        sow_id INT NOT NULL,
-        version_number INT NOT NULL,
-        snapshot_json LONGTEXT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        created_by VARCHAR(100) NOT NULL,
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (sow_id) REFERENCES statements_of_work(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create contract_templates table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS contract_templates (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        template_name VARCHAR(255) NOT NULL,
-        template_type VARCHAR(100) NOT NULL,
-        sections_json LONGTEXT NOT NULL,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
     // Create contracts table
     await activePool.execute(`
       CREATE TABLE IF NOT EXISTS contracts (
@@ -556,35 +336,6 @@ export async function initTables(activePool: mysql.Pool) {
         content_text LONGTEXT NULL,
         sort_order INT NOT NULL DEFAULT 0,
         FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create contract_versions table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS contract_versions (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        contract_id INT NOT NULL,
-        version_number INT NOT NULL,
-        snapshot_json LONGTEXT NOT NULL,
-        revision_notes TEXT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        created_by VARCHAR(100) NOT NULL,
-        created_at VARCHAR(50) NOT NULL,
-        FOREIGN KEY (contract_id) REFERENCES contracts(id) ON DELETE CASCADE
-      )
-    `);
-
-    // Create project_documents table
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS project_documents (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        project_id INT NOT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        document_type VARCHAR(100) NOT NULL,
-        url VARCHAR(255) NOT NULL,
-        created_at VARCHAR(50) NOT NULL
       )
     `);
 
@@ -666,22 +417,6 @@ export async function initTables(activePool: mysql.Pool) {
 
     // ─── BUSINESS OS (SPRINT 1) COMMERCIAL ENGINE TABLES ─────────
     
-    // Create commercial_customers table (The eternal entity)
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS commercial_customers (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        company_name VARCHAR(255) NOT NULL,
-        industry VARCHAR(100) NULL,
-        status VARCHAR(50) NOT NULL DEFAULT 'Active',
-        website_url VARCHAR(255) NULL,
-        lifecycle_stage VARCHAR(50) NOT NULL DEFAULT 'Customer',
-        created_at VARCHAR(50) NOT NULL,
-        updated_at VARCHAR(50) NOT NULL
-      )
-    `);
-
     // Create opportunities table (The handoff from GrowthOS)
     await activePool.execute(`
       CREATE TABLE IF NOT EXISTS opportunities (
@@ -751,22 +486,6 @@ export async function initTables(activePool: mysql.Pool) {
         action_json TEXT NOT NULL,
         status VARCHAR(20) NOT NULL DEFAULT 'Active',
         created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-    // Create commercial_history table (Audit and Rollback)
-    await activePool.execute(`
-      CREATE TABLE IF NOT EXISTS commercial_history (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        tenant_id INT NULL,
-        INDEX idx_tenant_id (tenant_id),
-        entity_type VARCHAR(50) NOT NULL,
-        entity_id INT NOT NULL,
-        changed_by VARCHAR(100) NOT NULL,
-        changed_at VARCHAR(50) NOT NULL,
-        before_state_json LONGTEXT NULL,
-        after_state_json LONGTEXT NULL,
-        reason TEXT NULL
       )
     `);
 

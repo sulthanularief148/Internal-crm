@@ -5,17 +5,17 @@ export class LeadService {
   /**
    * Fetch leads list for a tenant.
    */
-  static async getLeads(tenantId: number) {
+  static async getLeads() {
     // We can inject caching layers or business rules here
-    return await LeadRepository.fetchLeads(tenantId, 500); // Enforcing a limit
+    return await LeadRepository.fetchLeads(500); // Enforcing a limit
   }
 
   /**
    * Process a new lead inquiry.
    * Persists the lead, then sends notification emails.
    */
-  static async processNewInquiry(tenantId: number, data: LeadInsertData) {
-    const result = await LeadRepository.createLead(tenantId, data);
+  static async processNewInquiry(data: LeadInsertData) {
+    const result = await LeadRepository.createLead(data);
 
     if (result.success && result.lead_id) {
       // Notification email is best-effort: the lead is already persisted, so an
@@ -55,15 +55,15 @@ export class LeadService {
   /**
    * Update an existing lead's status/properties.
    */
-  static async updateLead(tenantId: number, id: number, updates: LeadUpdateData) {
+  static async updateLead(id: number, updates: LeadUpdateData) {
     // Validate state transitions or authorization rules here if needed
-    return await LeadRepository.updateLead(tenantId, id, updates);
+    return await LeadRepository.updateLead(id, updates);
   }
 
   /**
    * Delete a lead.
    */
-  static async deleteLead(tenantId: number, id: number) {
-    return await LeadRepository.deleteLead(tenantId, id);
+  static async deleteLead(id: number) {
+    return await LeadRepository.deleteLead(id);
   }
 }

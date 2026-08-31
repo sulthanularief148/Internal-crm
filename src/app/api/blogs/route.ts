@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchBlogsList, insertBlogPost, updateBlogPost, deleteBlogPostById } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 // Helper to convert title to URL slug
 function generateSlug(title: string): string {
   return title
@@ -13,11 +13,10 @@ function generateSlug(title: string): string {
 
 // 1. GET: Fetch list of blog articles (Public)
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
-    const list = await fetchBlogsList(tenantId);
+    const list = await fetchBlogsList();
     return NextResponse.json({ blogs: list }, { status: 200 });
   } catch (err: any) {
     console.error('❌ GET /api/blogs error:', err);
@@ -27,9 +26,8 @@ export async function GET(req: Request) {
 
 // 2. POST: Create a new blog article (Admin authorized)
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { title, category, summary, banner_url, author, read_time, seo_keywords, meta_description, sections } = data;
@@ -41,7 +39,7 @@ export async function POST(req: Request) {
     // Auto-generate unique slug
     const slug = generateSlug(title) + '-' + Math.floor(Math.random() * 1000);
 
-    const result = await insertBlogPost(tenantId, {
+    const result = await insertBlogPost({
       slug,
       title,
       category,
@@ -63,9 +61,8 @@ export async function POST(req: Request) {
 
 // 3. PATCH: Update an existing blog article (Admin authorized)
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 
@@ -89,7 +86,7 @@ export async function PATCH(req: Request) {
       updates.sections = typeof sections === 'string' ? sections : JSON.stringify(sections);
     }
 
-    const result = await updateBlogPost(tenantId, parseInt(id), updates);
+    const result = await updateBlogPost(parseInt(id), updates);
 
     if (result.success) {
       return NextResponse.json({ message: 'Blog updated successfully.', success: true, db: result.db }, { status: 200 });
@@ -104,9 +101,8 @@ export async function PATCH(req: Request) {
 
 // 4. DELETE: Remove blog article (Admin authorized)
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const idString = searchParams.get('id');
@@ -115,7 +111,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'Missing blog identifier.' }, { status: 400 });
     }
 
-    await deleteBlogPostById(tenantId, parseInt(idString));
+    await deleteBlogPostById(parseInt(idString));
     return NextResponse.json({ message: 'Blog post deleted successfully.', success: true }, { status: 200 });
   } catch (err: any) {
     console.error('❌ DELETE /api/blogs error:', err);

@@ -2,12 +2,11 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { LeadService } from '@/core/services/LeadService';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import {
   intakeCorsHeaders,
   intakePreflight,
   intakeRateLimit,
-  resolveIntakeOrganizationId,
 } from '@/lib/publicIntake';
 
 // Helper to sanitize filename
@@ -32,13 +31,6 @@ export async function POST(req: Request) {
   const limited = intakeRateLimit(req, 'inquiry');
   if (limited) return limited;
 
-  const tenantId = await resolveIntakeOrganizationId();
-  if (tenantId === null) {
-    return NextResponse.json(
-      { message: 'Database connection failed.' },
-      { status: 500, headers: cors },
-    );
-  }
 
   try {
     const contentType = req.headers.get('content-type') || '';
@@ -160,7 +152,7 @@ export async function POST(req: Request) {
     };
 
     // Store in DB & Trigger Business Logic
-    const result = await LeadService.processNewInquiry(tenantId, payload);
+    const result = await LeadService.processNewInquiry(payload);
 
     return NextResponse.json({
       message: 'Proposal request filed successfully.',
@@ -177,11 +169,11 @@ export async function POST(req: Request) {
 
 // 2. GET: List all CRM leads (Admin authentication required)
 export async function GET(req: Request) {
-  const auth = await authenticateTenant(req);
+  const auth = await requireAuth(req);
   if (!auth) return unauthorizedResponse();
   
   try {
-    const list = await LeadService.getLeads(auth.organization_id);
+    const list = await LeadService.getLeads();
     return NextResponse.json({ inquiries: list }, { status: 200 });
   } catch (err) {
     console.error('❌ GET /api/inquiries error:', err);
@@ -191,7 +183,7 @@ export async function GET(req: Request) {
 
 // 3. PATCH: Update CRM lead lifecycle (Admin authentication required)
 export async function PATCH(req: Request) {
-  const auth = await authenticateTenant(req);
+  const auth = await requireAuth(req);
   if (!auth) return unauthorizedResponse();
 
   try {
@@ -202,7 +194,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ message: 'Lead ID is required for update.' }, { status: 400 });
     }
 
-    const result = await LeadService.updateLead(auth.organization_id, parseInt(id), updates);
+    const result = await LeadService.updateLead(parseInt(id), updates);
 
     if (result.success) {
       return NextResponse.json({ message: 'Lead updated successfully.', success: true }, { status: 200 });
@@ -217,7 +209,7 @@ export async function PATCH(req: Request) {
 
 // 4. DELETE: Remove lead entry (Admin authentication required)
 export async function DELETE(req: Request) {
-  const auth = await authenticateTenant(req);
+  const auth = await requireAuth(req);
   if (!auth) return unauthorizedResponse();
 
   try {
@@ -228,7 +220,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'Missing lead identifier.' }, { status: 400 });
     }
 
-    await LeadService.deleteLead(auth.organization_id, parseInt(idString));
+    await LeadService.deleteLead(parseInt(idString));
     return NextResponse.json({ message: 'Lead deleted successfully.', success: true }, { status: 200 });
   } catch (err) {
     console.error('❌ DELETE /api/inquiries error:', err);

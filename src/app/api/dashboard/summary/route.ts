@@ -1,16 +1,15 @@
 import { NextResponse } from 'next/server';
 import { getPool } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from '@/lib/auth';
+import { requireAuth, unauthorizedResponse } from '@/lib/auth';
 
 /**
  * GET /api/dashboard/summary
  * Returns all real KPIs for the Overview Dashboard in a single request.
- * Uses correct tenant scoping based on actual DB schema.
+ * Single-workspace internal tool: no tenant scoping.
  */
 export async function GET(req: Request) {
-  const auth = await authenticateTenant(req);
+  const auth = await requireAuth(req);
   if (!auth) return unauthorizedResponse();
-  const tenantId = auth.organization_id;
 
   const pool = getPool();
   if (!pool) {
@@ -18,10 +17,9 @@ export async function GET(req: Request) {
   }
 
   try {
-    // ── 1. LEADS (table: leads, scoped by tenant_id) ─────────────────────────
+    // ── 1. LEADS ────────────────────────────────────────────────────────────
     const [leadStatusRows]: any = await pool.execute(
-      `SELECT status, COUNT(*) as count FROM leads WHERE tenant_id = ? GROUP BY status`,
-      [tenantId]
+      `SELECT status, COUNT(*) as count FROM leads GROUP BY status`
     );
     const totalLeads = leadStatusRows.reduce((s: number, r: any) => s + Number(r.count), 0);
     const wonLeads = Number(leadStatusRows.find((r: any) => r.status === 'Won')?.count || 0);
@@ -37,13 +35,12 @@ export async function GET(req: Request) {
     const [leadTrendRows]: any = await pool.execute(
       `SELECT DATE_FORMAT(created_at, '%b') as month, MONTH(created_at) as mnum, COUNT(*) as count
        FROM leads
-       WHERE tenant_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
+       WHERE created_at >= DATE_SUB(NOW(), INTERVAL 6 MONTH)
        GROUP BY MONTH(created_at), DATE_FORMAT(created_at, '%b')
-       ORDER BY mnum ASC`,
-      [tenantId]
+       ORDER BY mnum ASC`
     );
 
-    // ── 2. PROJECTS (table: projects, no tenant scope in current schema) ─────
+    // ── 2. PROJECTS ─────────────────────────────────────────────────────────
     const [projectStatusRows]: any = await pool.execute(
       `SELECT status, COUNT(*) as count FROM projects GROUP BY status`
     );
@@ -72,15 +69,14 @@ export async function GET(req: Request) {
     );
     const outstandingRevenue = Number(outstandingRow[0]?.outstanding || 0);
 
-    // ── 4. BLOGS (table: blogs, scoped by tenant_id) ─────────────────────────
+    // ── 4. BLOGS ────────────────────────────────────────────────────────────
     let totalBlogs = 0;
     let publishedBlogs = 0;
     let totalBlogViews = 0;
     let topBlogs: any[] = [];
     try {
       const [blogRows]: any = await pool.execute(
-        `SELECT id, title, slug, views, created_at FROM blogs WHERE tenant_id = ? ORDER BY views DESC`,
-        [tenantId]
+        `SELECT id, title, slug, views, created_at FROM blogs ORDER BY views DESC`
       );
       totalBlogs = blogRows.length;
       // No status column — all blogs are live/published

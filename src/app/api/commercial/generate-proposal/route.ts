@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import { CommercialProposalService } from '../../../../modules/business/workflow/CommercialProposalService';
 
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
     
     try {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
         }
 
         // Generate the proposal based on inheritance
-        const proposalId = await CommercialProposalService.generateProposal(auth.organization_id, companyResearchId, meetingId);
+        const proposalId = await CommercialProposalService.generateProposal(companyResearchId, meetingId);
 
         return NextResponse.json({
             success: true,

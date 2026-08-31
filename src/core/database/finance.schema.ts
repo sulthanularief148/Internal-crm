@@ -2,19 +2,6 @@ import mysql from 'mysql2/promise';
 
 export async function initFinanceSchema(pool: mysql.Pool) {
   try {
-    // Currencies
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS finance_currencies (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        code VARCHAR(10) NOT NULL UNIQUE,
-        name VARCHAR(100) NOT NULL,
-        symbol VARCHAR(10) NOT NULL,
-        exchange_rate DECIMAL(10, 4) DEFAULT 1.0000,
-        is_default BOOLEAN DEFAULT false,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
     // Invoices
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS finance_invoices (
@@ -41,24 +28,6 @@ export async function initFinanceSchema(pool: mysql.Pool) {
       )
     `);
 
-    // Payments
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS finance_payments (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        invoice_id INT NULL,
-        payment_reference VARCHAR(100) NOT NULL UNIQUE,
-        amount DECIMAL(15, 2) NOT NULL,
-        method VARCHAR(50) NOT NULL,
-        date VARCHAR(50) NOT NULL,
-        status VARCHAR(50) NOT NULL DEFAULT 'Completed',
-        transaction_id VARCHAR(100) NULL,
-        notes TEXT NULL,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-
-
     // Reports (Cache for materialized views/aggregates)
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS finance_reports (
@@ -83,33 +52,6 @@ export async function initFinanceSchema(pool: mysql.Pool) {
         tax DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
         total DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
         sort_order INT NOT NULL DEFAULT 0,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-    // Invoice Versions / Audit Trail
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS finance_invoice_versions (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        invoice_id INT NOT NULL,
-        version_number INT NOT NULL,
-        snapshot_json LONGTEXT NOT NULL,
-        created_by VARCHAR(100) NOT NULL,
-        created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-    // Invoice Templates
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS finance_invoice_templates (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        name VARCHAR(100) NOT NULL UNIQUE,
-        is_default BOOLEAN DEFAULT false,
-        theme_json LONGTEXT NOT NULL,
-        header_content TEXT NULL,
-        footer_content TEXT NULL,
-        bank_details TEXT NULL,
-        payment_terms TEXT NULL,
         created_at VARCHAR(50) NOT NULL
       )
     `);
@@ -154,17 +96,6 @@ export async function initFinanceSchema(pool: mysql.Pool) {
         invoice_id INT NOT NULL,
         amount_allocated DECIMAL(15, 2) NOT NULL,
         created_at VARCHAR(50) NOT NULL
-      )
-    `);
-
-    // Payment Receipts
-    await pool.execute(`
-      CREATE TABLE IF NOT EXISTS finance_payment_receipts (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        transaction_id INT NOT NULL,
-        receipt_number VARCHAR(100) NOT NULL UNIQUE,
-        pdf_path VARCHAR(255) NULL,
-        generated_at VARCHAR(50) NOT NULL
       )
     `);
 

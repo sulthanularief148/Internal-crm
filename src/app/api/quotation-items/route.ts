@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { fetchQuotationItems, replaceQuotationItems } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const authHeader = req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -19,7 +18,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, message: 'quotation_id required' }, { status: 400 });
     }
     
-    const items = await fetchQuotationItems(tenantId, parseInt(quotationId));
+    const items = await fetchQuotationItems(parseInt(quotationId));
     return NextResponse.json({ success: true, items });
   } catch (error: any) {
     console.error('Quotation Items GET error:', error);
@@ -28,9 +27,8 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const authHeader = req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -43,7 +41,7 @@ export async function PUT(req: Request) {
       return NextResponse.json({ success: false, message: 'Invalid payload' }, { status: 400 });
     }
 
-    const result = await replaceQuotationItems(tenantId, quotation_id, items);
+    const result = await replaceQuotationItems(quotation_id, items);
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotation Items PUT error:', error);

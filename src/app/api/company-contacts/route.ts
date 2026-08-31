@@ -3,18 +3,17 @@ import {
   insertCompanyContact, fetchCompanyContacts, 
   updateCompanyContact, deleteCompanyContact 
 } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 // 1. GET: Fetch contacts list
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const researchIdStr = searchParams.get('company_research_id');
 
     const companyResearchId = researchIdStr ? parseInt(researchIdStr) : undefined;
-    const contacts = await fetchCompanyContacts(tenantId, companyResearchId);
+    const contacts = await fetchCompanyContacts(companyResearchId);
 
     return NextResponse.json({ contacts }, { status: 200 });
 
@@ -26,9 +25,8 @@ export async function GET(req: Request) {
 
 // 2. POST: Create contact profile
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { company_research_id, full_name, designation } = data;
@@ -37,7 +35,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Missing mandatory fields.' }, { status: 400 });
     }
 
-    const result = await insertCompanyContact(tenantId, {
+    const result = await insertCompanyContact({
       company_research_id: parseInt(company_research_id),
       full_name: full_name.trim(),
       designation: designation.trim(),
@@ -65,9 +63,8 @@ export async function POST(req: Request) {
 
 // 3. PATCH: Update contact profile
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 
@@ -90,7 +87,7 @@ export async function PATCH(req: Request) {
       }
     });
 
-    const result = await updateCompanyContact(tenantId, parseInt(id), updates);
+    const result = await updateCompanyContact(parseInt(id), updates);
 
     if (result.success) {
       return NextResponse.json({ message: 'Contact updated successfully.', success: true, db: result.db }, { status: 200 });
@@ -106,9 +103,8 @@ export async function PATCH(req: Request) {
 
 // 4. DELETE: Remove contact profile
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const idStr = searchParams.get('id');
@@ -117,7 +113,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'ID is required.' }, { status: 400 });
     }
 
-    await deleteCompanyContact(tenantId, parseInt(idStr));
+    await deleteCompanyContact(parseInt(idStr));
     return NextResponse.json({ message: 'Contact deleted successfully.', success: true }, { status: 200 });
 
   } catch (err: any) {

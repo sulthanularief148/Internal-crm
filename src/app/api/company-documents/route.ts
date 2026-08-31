@@ -3,19 +3,18 @@ import {
   insertCompanyDocument, fetchCompanyDocuments, 
   updateCompanyDocument, deleteCompanyDocument, getPool 
 } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 // 1. GET: Fetch documents list
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const companyResearchIdStr = searchParams.get('company_research_id');
     const docType = searchParams.get('document_type') || undefined;
 
     const companyResearchId = companyResearchIdStr ? parseInt(companyResearchIdStr) : undefined;
-    const documents = await fetchCompanyDocuments(tenantId, companyResearchId, docType);
+    const documents = await fetchCompanyDocuments(companyResearchId, docType);
 
     return NextResponse.json({ documents }, { status: 200 });
 
@@ -27,9 +26,8 @@ export async function GET(req: Request) {
 
 // 2. POST: Create/Duplicate document
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const data = await req.json();
     const { company_research_id, document_type, template_type, created_by } = data;
@@ -39,7 +37,7 @@ export async function POST(req: Request) {
     }
 
     // Determine the next version number
-    const existing = await fetchCompanyDocuments(tenantId, parseInt(company_research_id), document_type);
+    const existing = await fetchCompanyDocuments(parseInt(company_research_id), document_type);
     const nextVersion = existing.length > 0 ? Math.max(...existing.map((d: any) => d.version)) + 1 : 1;
 
     // Generate custom document number prefix
@@ -62,7 +60,7 @@ export async function POST(req: Request) {
       content = getPrefilledDocumentTemplate(document_type, template_type || 'Corporate Website');
     }
 
-    const result = await insertCompanyDocument(tenantId, {
+    const result = await insertCompanyDocument({
       company_research_id: parseInt(company_research_id),
       document_type,
       document_number: docNum,
@@ -91,9 +89,8 @@ export async function POST(req: Request) {
 
 // 3. PATCH: Update document properties or content
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     
 
@@ -117,7 +114,7 @@ export async function PATCH(req: Request) {
       }
     });
 
-    const result = await updateCompanyDocument(tenantId, parseInt(id), updates);
+    const result = await updateCompanyDocument(parseInt(id), updates);
 
     if (result.success) {
       // Auto-instantiate Project if a Contract was Accepted
@@ -150,9 +147,8 @@ export async function PATCH(req: Request) {
 
 // 4. DELETE: Remove document version
 export async function DELETE(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const { searchParams } = new URL(req.url);
     const idStr = searchParams.get('id');
@@ -161,7 +157,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ message: 'ID is required.' }, { status: 400 });
     }
 
-    await deleteCompanyDocument(tenantId, parseInt(idStr));
+    await deleteCompanyDocument(parseInt(idStr));
     return NextResponse.json({ message: 'Document version deleted successfully.', success: true }, { status: 200 });
 
   } catch (err: any) {

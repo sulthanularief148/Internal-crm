@@ -1,12 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchQuotations, insertQuotation, updateQuotation, getPool } from '@/lib/db';
-import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import { WorkflowStateMachine } from '../../../modules/business/workflow/WorkflowStateMachine';
 
 export async function GET(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const authHeader = req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -16,7 +15,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const companyResearchId = searchParams.get('company_research_id');
     
-    const quotations = await fetchQuotations(tenantId, companyResearchId ? parseInt(companyResearchId) : undefined);
+    const quotations = await fetchQuotations(companyResearchId ? parseInt(companyResearchId) : undefined);
     return NextResponse.json({ success: true, quotations });
   } catch (error: any) {
     console.error('Quotations GET error:', error);
@@ -25,9 +24,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const authHeader = req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -35,7 +33,7 @@ export async function POST(req: Request) {
     }
 
     const data = await req.json();
-    const result = await insertQuotation(tenantId, data);
+    const result = await insertQuotation(data);
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotations POST error:', error);
@@ -44,9 +42,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-    const auth = await authenticateTenant(req);
+    const auth = await requireAuth(req);
     if (!auth) return unauthorizedResponse();
-    const tenantId = auth.organization_id;
   try {
     const authHeader = req.headers.get('authorization');
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -60,7 +57,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: false, message: 'Quotation ID required' }, { status: 400 });
     }
 
-    const result = await updateQuotation(tenantId, id, updates);
+    const result = await updateQuotation(id, updates);
 
     // If status is updated to 'Approved', trigger SOW Draft auto-generation
     if (updates.status === 'Approved') {
@@ -69,7 +66,7 @@ export async function PATCH(req: Request) {
             // Find company_research_id for this quotation to pass to workflow
             const [[quot]] = await pool.execute('SELECT company_research_id FROM quotations WHERE id = ?', [id]) as any;
             if (quot) {
-                await WorkflowStateMachine.handleQuotationApproved(tenantId, quot.company_research_id, id);
+                await WorkflowStateMachine.handleQuotationApproved(quot.company_research_id, id);
             }
         }
     }

@@ -9,21 +9,23 @@ const getJwtSecretKey = () => {
   return new TextEncoder().encode(secret);
 };
 
+/**
+ * Session payload. This is an internal, single-operator tool: there is no
+ * signup, no organizations and no per-tenant scoping, so the session carries
+ * nothing beyond who is signed in.
+ */
 export interface AuthPayload {
-  id: number;
   email: string;
   role: string;
-  organization_id: number;
   [key: string]: unknown;
 }
 
 export async function signToken(payload: AuthPayload): Promise<string> {
-  const token = await new SignJWT(payload)
+  return new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('24h')
+    .setExpirationTime('12h')
     .sign(getJwtSecretKey());
-  return token;
 }
 
 export async function verifyToken(token: string): Promise<AuthPayload | null> {
@@ -35,19 +37,11 @@ export async function verifyToken(token: string): Promise<AuthPayload | null> {
   }
 }
 
-export async function authenticateTenant(req: Request | NextRequest): Promise<AuthPayload | null> {
+/** Require a valid session. Returns the payload, or null when unauthenticated. */
+export async function requireAuth(req: Request | NextRequest): Promise<AuthPayload | null> {
   const authHeader = req.headers.get('Authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7);
-    return verifyToken(token);
-  }
-  
-  // Optional: check cookies if passed from frontend
-  // const cookieStore = cookies();
-  // const token = cookieStore.get('token')?.value;
-  // if (token) return verifyToken(token);
-  
-  return null;
+  if (!authHeader?.startsWith('Bearer ')) return null;
+  return verifyToken(authHeader.substring(7));
 }
 
 export function unauthorizedResponse(message = 'Unauthorized') {
