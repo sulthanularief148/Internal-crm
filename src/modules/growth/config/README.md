@@ -1,0 +1,3 @@
+# Config
+
+GrowthOS configuration settings.
