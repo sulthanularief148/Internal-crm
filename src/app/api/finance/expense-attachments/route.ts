@@ -26,7 +26,7 @@ export async function GET(req: Request) {
     const [rows] = await pool.query(query, params);
     return NextResponse.json(rows);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -56,6 +56,6 @@ export async function POST(req: Request) {
     
     return NextResponse.json({ success: true, id: (result as any).insertId });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

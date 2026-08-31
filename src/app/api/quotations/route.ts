@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, quotations });
   } catch (error: any) {
     console.error('Quotations GET error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to fetch quotations', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to fetch quotations', error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotations POST error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to create quotation', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to create quotation', error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -77,6 +77,6 @@ export async function PATCH(req: Request) {
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotations PATCH error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to update quotation', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to update quotation', error: 'Internal server error' }, { status: 500 });
   }
 }

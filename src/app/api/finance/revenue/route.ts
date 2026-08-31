@@ -11,6 +11,6 @@ export async function GET(req: Request) {
     return NextResponse.json(data);
   } catch (error: any) {
     console.error('Failed to get revenue trend:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

@@ -13,6 +13,6 @@ export async function GET(req: NextRequest) {
     const [rows]: any = await pool.execute('SELECT * FROM growth_sales_assignments WHERE soft_delete = FALSE');
     return NextResponse.json(rows);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

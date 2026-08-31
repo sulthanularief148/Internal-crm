@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: 'Blog post created successfully.', success: true, slug, db: result.db }, { status: 201 });
   } catch (err: any) {
     console.error('❌ POST /api/blogs error:', err);
-    return NextResponse.json({ message: err.message || 'Error publishing blog post.' }, { status: 500 });
+    return NextResponse.json({ message: 'Error publishing blog post.' }, { status: 500 });
   }
 }
 

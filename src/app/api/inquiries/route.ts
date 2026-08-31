@@ -3,17 +3,42 @@ import fs from 'fs';
 import path from 'path';
 import { LeadService } from '@/core/services/LeadService';
 import { authenticateTenant, unauthorizedResponse } from "@/lib/auth";
+import {
+  intakeCorsHeaders,
+  intakePreflight,
+  intakeRateLimit,
+  resolveIntakeOrganizationId,
+} from '@/lib/publicIntake';
 
 // Helper to sanitize filename
 function sanitizeFilename(name: string): string {
   return name.replace(/[^a-zA-Z0-9.-]/g, '_');
 }
 
+// Browsers preflight the cross-origin form post from webfarmtech.com.
+export async function OPTIONS(req: Request) {
+  return intakePreflight(req);
+}
+
 // 1. POST: Intake Form (Contact, Quote, Proposal with uploads)
+//
+// Public: this is the contact form on webfarmtech.com, whose visitors have no
+// account and no token. It previously required a bearer token, which meant no
+// inquiry from the website could ever be submitted. Protection is the origin
+// allowlist, per-IP rate limiting and the hp_email honeypot below.
 export async function POST(req: Request) {
-  const auth = await authenticateTenant(req);
-  if (!auth) return unauthorizedResponse();
-  const tenantId = auth.organization_id;
+  const cors = intakeCorsHeaders(req);
+
+  const limited = intakeRateLimit(req, 'inquiry');
+  if (limited) return limited;
+
+  const tenantId = await resolveIntakeOrganizationId();
+  if (tenantId === null) {
+    return NextResponse.json(
+      { message: 'Database connection failed.' },
+      { status: 500, headers: cors },
+    );
+  }
 
   try {
     const contentType = req.headers.get('content-type') || '';
@@ -47,7 +72,7 @@ export async function POST(req: Request) {
       });
 
       if (fields.hp_email) {
-        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200 });
+        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200, headers: cors });
       }
 
       const uploadDir = path.join(process.cwd(), 'public', 'uploads');
@@ -60,12 +85,12 @@ export async function POST(req: Request) {
       for (const [key, value] of formData.entries()) {
         if (value instanceof File && value.name && value.size > 0) {
           if (value.size > 100 * 1024 * 1024) {
-            return NextResponse.json({ message: `File ${value.name} exceeds 100MB limit.` }, { status: 400 });
+            return NextResponse.json({ message: `File ${value.name} exceeds 100MB limit.` }, { status: 400, headers: cors });
           }
 
           const ext = path.extname(value.name).toLowerCase();
           if (!allowedExts.includes(ext)) {
-            return NextResponse.json({ message: `File type ${ext} is not supported.` }, { status: 400 });
+            return NextResponse.json({ message: `File type ${ext} is not supported.` }, { status: 400, headers: cors });
           }
 
           const filename = `${Date.now()}-${sanitizeFilename(value.name)}`;
@@ -80,7 +105,7 @@ export async function POST(req: Request) {
       // ─── 2. Standard JSON Body ────────────────────────────────────
       fields = await req.json();
       if (fields.hp_email) {
-        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200 });
+        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200, headers: cors });
       }
     }
 
@@ -91,7 +116,7 @@ export async function POST(req: Request) {
     const serviceRequired = fields.service_required || fields.serviceRequired || fields.product || 'Software Consultation';
 
     if (!name || !email || !description) {
-      return NextResponse.json({ message: 'Name, Email, and Project Description are required.' }, { status: 400 });
+      return NextResponse.json({ message: 'Name, Email, and Project Description are required.' }, { status: 400, headers: cors });
     }
 
     // Assemble unified database payload
@@ -142,11 +167,11 @@ export async function POST(req: Request) {
       success: true,
       lead_id: result.lead_id,
       db: result.db
-    }, { status: 201 });
+    }, { status: 201, headers: cors });
 
   } catch (err: any) {
     console.error('❌ POST /api/inquiries error:', err);
-    return NextResponse.json({ message: err.message || 'Internal server error processing lead.' }, { status: 500 });
+    return NextResponse.json({ message: 'Internal server error processing lead.' }, { status: 500, headers: cors });
   }
 }
 

@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, milestones });
   } catch (error: any) {
     console.error('Quotation Milestones GET error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to fetch milestones', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to fetch milestones', error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -47,6 +47,6 @@ export async function PUT(req: Request) {
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotation Milestones PUT error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to replace milestones', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to replace milestones', error: 'Internal server error' }, { status: 500 });
   }
 }

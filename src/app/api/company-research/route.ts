@@ -121,7 +121,7 @@ export async function POST(req: Request) {
 
   } catch (err: any) {
     console.error('❌ POST /api/company-research error:', err);
-    return NextResponse.json({ message: err.message || 'Error saving company research entry.' }, { status: 500 });
+    return NextResponse.json({ message: 'Error saving company research entry.' }, { status: 500 });
   }
 }
 

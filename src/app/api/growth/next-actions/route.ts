@@ -23,6 +23,6 @@ export async function GET(req: NextRequest) {
     const [rows]: any = await pool.execute(query, params);
     return NextResponse.json(rows);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

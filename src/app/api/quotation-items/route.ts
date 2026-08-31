@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, items });
   } catch (error: any) {
     console.error('Quotation Items GET error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to fetch items', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to fetch items', error: 'Internal server error' }, { status: 500 });
   }
 }
 
@@ -47,6 +47,6 @@ export async function PUT(req: Request) {
     return NextResponse.json(result);
   } catch (error: any) {
     console.error('Quotation Items PUT error:', error);
-    return NextResponse.json({ success: false, message: 'Failed to replace items', error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, message: 'Failed to replace items', error: 'Internal server error' }, { status: 500 });
   }
 }

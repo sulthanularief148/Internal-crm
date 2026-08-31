@@ -12,6 +12,6 @@ export async function GET(req: Request) {
     const [rows] = await pool.query('SELECT * FROM growth_leads ORDER BY id DESC');
     return NextResponse.json(rows);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

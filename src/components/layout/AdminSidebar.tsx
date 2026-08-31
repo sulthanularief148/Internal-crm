@@ -80,21 +80,25 @@ export default function AdminSidebar({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-2 hide-scrollbar">
-          <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-4">Enterprise Pillars</div>
-          
+          <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-4">Pipeline</div>
           <button onClick={() => handleNav('overview')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'overview' ? 'bg-blue-600/20 text-blue-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📊 Dashboard</button>
-          <button onClick={() => handleNav('growth-discovery')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'growth-discovery' ? 'bg-blue-600/20 text-blue-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>🎯 Lead Generation</button>
+          <button onClick={() => handleNav('leads')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'leads' ? 'bg-purple-600/20 text-purple-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>💼 Leads &amp; Inquiries</button>
+          <button onClick={() => handleNav('subscribers')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'subscribers' ? 'bg-blue-600/20 text-blue-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📬 Subscribers</button>
           <button onClick={() => handleNav('intel-research')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'intel-research' ? 'bg-blue-600/20 text-blue-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>🏢 Companies</button>
-          <button onClick={() => handleNav('leads')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'leads' ? 'bg-purple-600/20 text-purple-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>💼 Sales (CRM)</button>
+
+          <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-5">Delivery</div>
+          <button onClick={() => handleNav('intel-sow')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'intel-sow' ? 'bg-purple-600/20 text-purple-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📝 SOW</button>
+          <button onClick={() => handleNav('intel-contracts')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'intel-contracts' ? 'bg-purple-600/20 text-purple-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📑 Contracts</button>
           <button onClick={() => handleNav('intel-projects')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'intel-projects' ? 'bg-purple-600/20 text-purple-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📁 Projects</button>
           <button onClick={() => handleNav('intel-finance')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'intel-finance' ? 'bg-emerald-600/20 text-emerald-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>💳 Finance</button>
-          {currentUser?.email === 'admin@webfarm.tech' && (
-            <button onClick={() => handleNav('blogs')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'blogs' ? 'bg-indigo-600/20 text-indigo-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>📝 Blog & Insights</button>
-          )}
-          
+
+          <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-5">Content</div>
+          <button onClick={() => handleNav('blogs')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'blogs' ? 'bg-indigo-600/20 text-indigo-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>✍️ Blog &amp; Insights</button>
+
           {(currentUser?.role === 'Admin' || currentUser?.role === 'Owner') && (
             <>
-              <button onClick={() => handleNav('team')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'team' ? 'bg-emerald-600/20 text-emerald-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>👥 Team</button>
+              <div className="text-[9px] font-mono text-gray-500 uppercase tracking-widest mb-2 px-2 mt-5">Administration</div>
+          <button onClick={() => handleNav('team')} className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-bold transition flex items-center gap-2 ${activeSubTab === 'team' ? 'bg-emerald-600/20 text-emerald-400 shadow-inner' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}>👥 Team</button>
             </>
           )}
         </div>

@@ -10,8 +10,6 @@ import CrmLeadsList from '../crm/CrmLeadsList';
 import CrmLeadDetailView from '../crm/CrmLeadDetailView';
 import CrmSubscribersList from '../crm/CrmSubscribersList';
 import CrmTeamPanel from '../crm/CrmTeamPanel';
-import CrmSecurityConsole from '../crm/CrmSecurityConsole';
-import CrmIntegrationsCenter from '../crm/CrmIntegrationsCenter';
 import CrmTasksBoard from '../crm/CrmTasksBoard';
 import CrmInsightsPanel from '../crm/CrmInsightsPanel';
 import CrmLeadIntelligence from '../crm/CrmLeadIntelligence';
@@ -19,23 +17,12 @@ import CrmSowWorkspace from '../crm/CrmSowWorkspace';
 import CrmContractWorkspace from '../crm/contracts';
 import CrmProjectWorkspace from '../crm/projects';
 import FinanceWorkspace from '../finance/FinanceWorkspace';
-import { CompanyIntelligenceDashboard } from '../growth/CompanyIntelligenceDashboard';
-import { WebsiteIntelligenceDashboard } from '../growth/WebsiteIntelligenceDashboard';
-import { OpportunityDashboard } from '../growth/OpportunityDashboard';
-import { LeadQualificationDashboard } from '../growth/LeadQualificationDashboard';
-import { ProposalRecommendationDashboard } from '../growth/ProposalRecommendationDashboard';
-import { AuditReportDashboard } from '../growth/AuditReportDashboard';
-import { ExecutiveAssessmentDashboard } from '../growth/ExecutiveAssessmentDashboard';
 import AdminSidebar from '../layout/AdminSidebar';
 import AdminHeader from '../layout/AdminHeader';
 import OverviewDashboard from '../dashboard/OverviewDashboard';
-import BillingDashboard from './BillingDashboard';
-import WhiteLabelSettings from './WhiteLabelSettings';
-import ApiKeysManager from './ApiKeysManager';
 
 import { Lead, Subscriber } from '../../types/crm';
 import { apiClient } from "@/lib/apiClient";
-import DiscoveryExecutionDashboard from '../growth/discovery/DiscoveryExecutionDashboard';
 
 interface AdminDashboardProps {
   token: string;
@@ -580,33 +567,13 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
 
 
 
-                    {activeSubTab === 'branding' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">White-Label Branding</h1></div>
-                        <WhiteLabelSettings />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'api-keys' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">API Keys</h1></div>
-                        <ApiKeysManager />
-                      </div>
-                    )}
                     
-                    {activeSubTab === 'security' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">Security Console</h1></div>
-                        <CrmSecurityConsole currentUser={currentUser} securityBlockedCount={securityBlockedCount} securityEvents={securityEvents} token={token} />
-                      </div>
-                    )}
                     
-                    {activeSubTab === 'integrations' && (
-                      <div className="space-y-6">
-                        <div className="mb-4"><h1 className="text-3xl font-black text-white">Integrations</h1></div>
-                        <CrmIntegrationsCenter />
-                      </div>
-                    )}
+                    
+                    
+                    
 
                     {activeSubTab === 'intel-finance' && (
                       <FinanceWorkspace />
@@ -672,57 +639,21 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
                     )}
                     
                     {/* GROWTH OS PIPELINES */}
-                    {activeSubTab === 'growth-discovery' && (
-                      <div className="space-y-6">
-                        <div className="mb-4">
-                          <h1 className="text-3xl font-black text-white">Discovery Engine</h1>
-                          <p className="text-sm text-gray-400 font-mono mt-1">Google Places & Data Ingestion</p>
-                        </div>
-                        <DiscoveryExecutionDashboard onSelectJob={() => {}} />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-company-intel' && (
-                      <div className="space-y-6">
-                        <CompanyIntelligenceDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-website-intel' && (
-                      <div className="space-y-6">
-                        <WebsiteIntelligenceDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-opportunities' && (
-                      <div className="space-y-6">
-                        <OpportunityDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-qualification' && (
-                      <div className="space-y-6">
-                        <LeadQualificationDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-recommendations' && (
-                      <div className="space-y-6">
-                        <ProposalRecommendationDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-audit-reports' && (
-                      <div className="space-y-6">
-                        <AuditReportDashboard />
-                      </div>
-                    )}
+                    
 
-                    {activeSubTab === 'growth-business-assessments' && (
-                      <div className="space-y-6">
-                        <ExecutiveAssessmentDashboard />
-                      </div>
-                    )}
+                    
 
                   </div>
                 )}

@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Do not advertise the framework version to scanners.
+  poweredByHeader: false,
   async headers() {
     return [
       {
@@ -21,9 +23,14 @@ const nextConfig: NextConfig = {
             key: 'Referrer-Policy',
             value: 'strict-origin-when-cross-origin',
           },
+          // Force HTTPS for a year once served over TLS.
           {
-            key: 'X-XSS-Protection',
-            value: '1; mode=block',
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
           },
         ],
       },
