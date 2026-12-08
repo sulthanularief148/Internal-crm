@@ -3,7 +3,6 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminLogin from '@/components/sections/AdminLogin';
-import MeshBackground from '@/components/layout/MeshBackground';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,9 +13,5 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  return (
-    <MeshBackground>
-      <AdminLogin onSuccess={() => router.push('/dashboard')} />
-    </MeshBackground>
-  );
+  return <AdminLogin onSuccess={() => router.push('/dashboard')} />;
 }

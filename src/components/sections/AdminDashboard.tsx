@@ -22,7 +22,7 @@ interface AdminDashboardProps {
 type SessionUser = { email?: string; username: string; role: string; name: string };
 
 const TAB_TITLES: Record<AdminTab, { title: string; subtitle: string }> = {
-  overview: { title: 'Overview', subtitle: 'New enquiries, pipeline and audience at a glance' },
+  overview: { title: 'Overview', subtitle: 'Pipeline health, new enquiries and audience at a glance' },
   leads: { title: 'Leads & Inquiries', subtitle: 'Every enquiry from the webfarmtech.com contact form' },
   subscribers: { title: 'Subscribers', subtitle: 'Newsletter sign-ups from the website' },
   blogs: { title: 'Blogs', subtitle: 'Write, edit and publish posts on webfarmtech.com/insights' },
@@ -41,7 +41,6 @@ function parseNotesThread(notesString: string | undefined | null) {
 
 function csvCell(value: unknown) {
   const s = value == null ? '' : String(value);
-  // Prefix cells that a spreadsheet would run as a formula.
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 }
@@ -71,8 +70,6 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
   const [detailLeadId, setDetailLeadId] = useState<string | null>(null);
   const [updatingLead, setUpdatingLead] = useState(false);
   const [newNote, setNewNote] = useState('');
-  // Rendered only on the client after /dashboard has found a token, so reading
-  // localStorage in the initializer is safe.
   const [currentUser] = useState<SessionUser | null>(() => {
     try {
       const parsed = JSON.parse(localStorage.getItem('crm_current_user') || 'null');
@@ -133,9 +130,8 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
   }, [token]);
 
   useEffect(() => {
-    // Initial load; fetchData sets loading state, which is intended here.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchData]);
 
   const actorName = currentUser ? `${currentUser.name} (${currentUser.role})` : 'System';
@@ -273,9 +269,7 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
   const header = TAB_TITLES[activeTab];
 
   return (
-    <div className="flex flex-col md:flex-row h-full w-full overflow-hidden bg-transparent text-left pt-16 md:pt-0">
-      <AdminHeader setIsSidebarOpen={setIsSidebarOpen} />
-
+    <div className="flex h-screen w-full overflow-hidden">
       {!detailLeadId && (
         <AdminSidebar
           isSidebarOpen={isSidebarOpen}
@@ -292,87 +286,77 @@ export default function AdminDashboard({ token }: AdminDashboardProps) {
         />
       )}
 
-      <div className="flex-1 overflow-y-auto relative bg-transparent hide-scrollbar">
-        <div className="relative z-10 p-6 md:p-10 max-w-[1400px] mx-auto space-y-8 animate-fade-in">
-          {errorMsg && (
-            <div className="p-4 bg-red-950/20 border border-red-900/30 text-sm font-semibold text-red-300 rounded-xl text-center flex items-center justify-center gap-2">
-              <AlertCircle className="w-4 h-4" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <AdminHeader setIsSidebarOpen={setIsSidebarOpen} />
 
-          {detailLeadId && selectedLead ? (
-            <CrmLeadDetailView
-              lead={selectedLead}
-              currentUser={currentUser}
-              updatingLead={updatingLead}
-              onBack={() => { setDetailLeadId(null); setSelectedLead(null); }}
-              handleUpdateLeadField={handleUpdateLeadField}
-              handleAddNote={handleAddNote}
-              newNote={newNote}
-              setNewNote={setNewNote}
-              statusOptions={[...LEAD_STATUSES]}
-              priorityOptions={[...LEAD_PRIORITIES]}
-              executivesList={[...EXECUTIVES]}
-            />
-          ) : (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-3xl font-black text-white">{header.title}</h1>
-                <p className="text-sm text-gray-400 mt-1">{header.subtitle}</p>
+        <main className="flex-1 overflow-y-auto">
+          <div className="max-w-[1360px] mx-auto p-4 md:p-6 lg:p-8 space-y-6 animate-fade-in">
+            {errorMsg && (
+              <div className="p-3.5 bg-red-500/5 border border-red-500/15 text-[13px] font-medium text-red-400 rounded-xl flex items-center gap-2.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
               </div>
+            )}
 
-              {loading && activeTab !== 'blogs' ? (
-                <div className="flex flex-col items-center justify-center py-40 text-gray-400 gap-4">
-                  <Loader2 className="w-10 h-10 animate-spin text-purple-400" />
-                  <span className="text-sm font-semibold">Loading…</span>
+            {detailLeadId && selectedLead ? (
+              <CrmLeadDetailView
+                lead={selectedLead}
+                currentUser={currentUser}
+                updatingLead={updatingLead}
+                onBack={() => { setDetailLeadId(null); setSelectedLead(null); }}
+                handleUpdateLeadField={handleUpdateLeadField}
+                handleAddNote={handleAddNote}
+                newNote={newNote}
+                setNewNote={setNewNote}
+                statusOptions={[...LEAD_STATUSES]}
+                priorityOptions={[...LEAD_PRIORITIES]}
+                executivesList={[...EXECUTIVES]}
+              />
+            ) : (
+              <>
+                <div className="pb-1">
+                  <h1 className="text-xl font-semibold text-white tracking-tight">{header.title}</h1>
+                  <p className="text-[13px] text-zinc-500 mt-1">{header.subtitle}</p>
                 </div>
-              ) : (
-                <>
-                  {activeTab === 'overview' && (
-                    <AdminOverview
-                      leads={leads}
-                      subscribers={subscribers}
-                      onOpenLead={openLead}
-                      onGoTo={goTo}
-                    />
-                  )}
 
-                  {activeTab === 'leads' && (
-                    <CrmLeadsList
-                      leads={leads}
-                      filteredLeads={filteredLeads}
-                      searchTerm={searchTerm}
-                      setSearchTerm={setSearchTerm}
-                      statusFilter={statusFilter}
-                      setStatusFilter={setStatusFilter}
-                      priorityFilter={priorityFilter}
-                      setPriorityFilter={setPriorityFilter}
-                      industryFilter={industryFilter}
-                      setIndustryFilter={setIndustryFilter}
-                      handleExportLeads={handleExportLeads}
-                      selectedLead={selectedLead}
-                      setSelectedLead={setSelectedLead}
-                      onOpenDetailView={openLead}
-                      handleUpdateLeadField={handleUpdateLeadFieldFromList}
-                    />
-                  )}
-
-                  {activeTab === 'subscribers' && (
-                    <CrmSubscribersList
-                      subscribers={subscribers}
-                      handleExportSubs={handleExportSubs}
-                      handleDeleteSub={handleDeleteSub}
-                      deletingSubId={deletingId}
-                    />
-                  )}
-                </>
-              )}
-
-              {activeTab === 'blogs' && <CrmInsightsPanel token={token} />}
-            </div>
-          )}
-        </div>
+                {loading && activeTab !== 'blogs' ? (
+                  <div className="flex flex-col items-center justify-center py-32 gap-3">
+                    <div className="w-10 h-10 rounded-full bg-violet-500/10 flex items-center justify-center">
+                      <Loader2 className="w-5 h-5 animate-spin text-violet-400" />
+                    </div>
+                    <span className="text-[13px] text-zinc-500">Loading data…</span>
+                  </div>
+                ) : (
+                  <>
+                    {activeTab === 'overview' && (
+                      <AdminOverview leads={leads} subscribers={subscribers} onOpenLead={openLead} onGoTo={goTo} />
+                    )}
+                    {activeTab === 'leads' && (
+                      <CrmLeadsList
+                        leads={leads} filteredLeads={filteredLeads}
+                        searchTerm={searchTerm} setSearchTerm={setSearchTerm}
+                        statusFilter={statusFilter} setStatusFilter={setStatusFilter}
+                        priorityFilter={priorityFilter} setPriorityFilter={setPriorityFilter}
+                        industryFilter={industryFilter} setIndustryFilter={setIndustryFilter}
+                        handleExportLeads={handleExportLeads}
+                        selectedLead={selectedLead} setSelectedLead={setSelectedLead}
+                        onOpenDetailView={openLead}
+                        handleUpdateLeadField={handleUpdateLeadFieldFromList}
+                      />
+                    )}
+                    {activeTab === 'subscribers' && (
+                      <CrmSubscribersList
+                        subscribers={subscribers} handleExportSubs={handleExportSubs}
+                        handleDeleteSub={handleDeleteSub} deletingSubId={deletingId}
+                      />
+                    )}
+                    {activeTab === 'blogs' && <CrmInsightsPanel token={token} />}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </main>
       </div>
     </div>
   );

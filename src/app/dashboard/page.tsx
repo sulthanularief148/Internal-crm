@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import AdminDashboard from '@/components/sections/AdminDashboard';
 import { useRouter } from 'next/navigation';
-import MeshBackground from '@/components/layout/MeshBackground';
 
 export default function DashboardPage() {
   const [adminToken, setAdminToken] = useState('');
@@ -20,17 +19,11 @@ export default function DashboardPage() {
 
   if (!adminToken) {
     return (
-      <div className="min-h-screen bg-[#030014] text-white flex justify-center items-center">
-        Loading...
+      <div className="min-h-screen flex justify-center items-center text-zinc-500 text-sm">
+        Loading…
       </div>
     );
   }
 
-  return (
-    <MeshBackground>
-      <main className="h-screen w-full overflow-hidden flex flex-col text-white">
-        <AdminDashboard token={adminToken} />
-      </main>
-    </MeshBackground>
-  );
+  return <AdminDashboard token={adminToken} />;
 }

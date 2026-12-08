@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "framer-motion": "^12.42.2",
     "jose": "^6.2.3",
     "lucide-react": "^1.22.0",
     "mysql2": "^3.22.5",
