@@ -378,13 +378,44 @@ function requirePool() {
   return activePool;
 }
 
+// Make sure blog_drafts exists before using it. initTables runs without being
+// awaited on a cold start, so the first request could otherwise race it.
+let draftsTableReady: Promise<unknown> | null = null;
+async function draftsPool() {
+  const activePool = requirePool();
+  if (!draftsTableReady) {
+    draftsTableReady = activePool.execute(`
+      CREATE TABLE IF NOT EXISTS blog_drafts (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        slug VARCHAR(255) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        category VARCHAR(50) NOT NULL,
+        summary TEXT NOT NULL,
+        banner_url VARCHAR(255) NULL,
+        author VARCHAR(100) NOT NULL,
+        read_time VARCHAR(20) NOT NULL,
+        seo_keywords TEXT NULL,
+        meta_description TEXT NULL,
+        sections LONGTEXT NOT NULL,
+        source VARCHAR(50) NOT NULL DEFAULT 'manual',
+        created_at VARCHAR(50) NOT NULL
+      )
+    `).catch((err) => {
+      draftsTableReady = null;
+      throw err;
+    });
+  }
+  await draftsTableReady;
+  return activePool;
+}
+
 export async function fetchBlogDrafts() {
-  const [rows] = await requirePool().execute('SELECT * FROM blog_drafts ORDER BY created_at DESC');
+  const [rows] = await (await draftsPool()).execute('SELECT * FROM blog_drafts ORDER BY created_at DESC');
   return rows as any[];
 }
 
 export async function insertBlogDraft(data: BlogDraftInput) {
-  const [result] = await requirePool().execute(
+  const [result] = await (await draftsPool()).execute(
     `INSERT INTO blog_drafts (slug, title, category, summary, banner_url, author, read_time, seo_keywords, meta_description, sections, source, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
@@ -397,7 +428,7 @@ export async function insertBlogDraft(data: BlogDraftInput) {
 }
 
 export async function deleteBlogDraftById(id: number) {
-  await requirePool().execute('DELETE FROM blog_drafts WHERE id = ?', [id]);
+  await (await draftsPool()).execute('DELETE FROM blog_drafts WHERE id = ?', [id]);
   return { success: true };
 }
 
@@ -407,7 +438,7 @@ export async function deleteBlogDraftById(id: number) {
  * doesn't exist.
  */
 export async function publishBlogDraft(id: number): Promise<{ slug: string } | null> {
-  const conn = await requirePool().getConnection();
+  const conn = await (await draftsPool()).getConnection();
   try {
     await conn.beginTransaction();
     const [rows] = await conn.execute('SELECT * FROM blog_drafts WHERE id = ? FOR UPDATE', [id]);
