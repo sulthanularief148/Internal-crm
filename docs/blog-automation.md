@@ -12,7 +12,9 @@ Blogs → "Drafts waiting for review".
    `BLOG_API_KEY` = that key (Production), then redeploy.
 3. Give the same key to whatever sends the drafts. Never commit it.
 
-The key can only create drafts. It cannot publish, edit, delete or read posts.
+The key can create drafts (`POST /api/blogs/drafts`) and publish new posts
+directly (`POST /api/blogs`, same body; `author` and `read_time` required).
+It cannot edit, delete or list posts. Each route allows 10 posts per 15 minutes.
 
 ## Sending a draft
 

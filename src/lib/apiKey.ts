@@ -3,8 +3,8 @@ import { timingSafeEqual } from 'crypto';
 /**
  * Checks the `x-api-key` header against the BLOG_API_KEY env var.
  *
- * The key is for automated blog drafting only: it can create drafts, never
- * publish, edit or delete. It is disabled unless BLOG_API_KEY is set to a
+ * The key is for automated blog writing: it can create drafts and publish new
+ * posts, but never edit, list or delete them. It is disabled unless BLOG_API_KEY is set to a
  * value of at least 32 characters.
  */
 export function hasValidBlogApiKey(req: Request): boolean {

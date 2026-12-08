@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { fetchBlogsList, insertBlogPost, updateBlogPost, deleteBlogPostById } from '@/lib/db';
 import { requireAuth, unauthorizedResponse } from "@/lib/auth";
+import { hasValidBlogApiKey } from "@/lib/apiKey";
+import { isRateLimited, clientKeyFromRequest } from "@/lib/rateLimit";
 // Helper to convert title to URL slug
 function generateSlug(title: string): string {
   return title
@@ -24,10 +26,15 @@ export async function GET(req: Request) {
   }
 }
 
-// 2. POST: Create a new blog article (Admin authorized)
+// 2. POST: Create a new blog article. Accepts an admin session, or the
+// BLOG_API_KEY (x-api-key header) so the weekly writer can publish directly.
 export async function POST(req: Request) {
     const auth = await requireAuth(req);
-    if (!auth) return unauthorizedResponse();
+    const viaApiKey = !auth && hasValidBlogApiKey(req);
+    if (!auth && !viaApiKey) return unauthorizedResponse();
+    if (viaApiKey && isRateLimited(clientKeyFromRequest(req, 'blog-publish'))) {
+      return NextResponse.json({ message: 'Too many posts, try again later.' }, { status: 429 });
+    }
   try {
     const data = await req.json();
     const { title, category, summary, banner_url, author, read_time, seo_keywords, meta_description, sections } = data;
