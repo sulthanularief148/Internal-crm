@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: "WebFarm Technology",
+        name: "WebFarm Technovate Admin",
         short_name: "WebFarm",
 
         description:
-            "Helping startups, enterprises and visionary entrepreneurs build AI-powered software, enterprise applications and digital products.",
+            "Internal admin for webfarmtech.com: blogs, leads and subscribers.",
 
         start_url: "/",
 

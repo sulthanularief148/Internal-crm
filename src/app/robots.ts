@@ -1,22 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const siteUrl = "https://webfarmtech.com";
-
+// Internal admin panel: keep it out of search engines.
 export default function robots(): MetadataRoute.Robots {
-    return {
-        rules: [
-            {
-                userAgent: "*",
-                allow: "/",
-            },
-            {
-                userAgent: "Googlebot",
-                allow: "/",
-            },
-        ],
-
-        sitemap: `${siteUrl}/sitemap.xml`,
-
-        host: siteUrl,
-    };
+  return { rules: [{ userAgent: "*", disallow: "/" }] };
 }

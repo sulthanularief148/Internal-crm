@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Search, Download, ChevronRight, Sparkles, MoreVertical, LayoutGrid, List } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Lead } from '../../types/crm';
+import { LEAD_STATUSES, LEAD_PRIORITIES, LEAD_INDUSTRIES } from '@/lib/adminConfig';
 
 interface CrmLeadsListProps {
   leads: Lead[];
@@ -23,9 +24,9 @@ interface CrmLeadsListProps {
   handleUpdateLeadField?: (leadId: string, field: string, val: any) => Promise<void>;
 }
 
-const statusOptions = ['New', 'Contacted', 'Qualified', 'Proposal Sent', 'Negotiation', 'Won', 'Lost'];
-const priorityOptions = ['Low', 'Medium', 'High', 'Urgent'];
-const industryOptions = ['SaaS', 'Healthcare', 'E-commerce', 'Finance', 'EdTech', 'Real Estate', 'Logistics', 'Other'];
+const statusOptions: string[] = [...LEAD_STATUSES];
+const priorityOptions: string[] = [...LEAD_PRIORITIES];
+const industryOptions: string[] = [...LEAD_INDUSTRIES];
 
 export default function CrmLeadsList({
   leads,
