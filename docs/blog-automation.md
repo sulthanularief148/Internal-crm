@@ -14,7 +14,8 @@ Blogs → "Drafts waiting for review".
 
 The key can create drafts (`POST /api/blogs/drafts`) and publish new posts
 directly (`POST /api/blogs`, same body; `author` and `read_time` required).
-It cannot edit, delete or list posts. Each route allows 10 posts per 15 minutes.
+It can also fix or remove posts: `PATCH /api/blogs` with `{ id, ...fields }`
+and `DELETE /api/blogs?id=<id>`. `GET /api/blogs` lists published posts (all of them are public anyway). Each route allows 10 posts per 15 minutes.
 
 ## Sending a draft
 
