@@ -356,6 +356,91 @@ export async function deleteBlogPostById(id: number) {
     throw new Error("Database connection failed or mock disabled");
 }
 
+// ─── BLOG DRAFTS ────────────────────────────────────────────────────
+
+export interface BlogDraftInput {
+  slug: string;
+  title: string;
+  category: string;
+  summary: string;
+  banner_url?: string | null;
+  author: string;
+  read_time: string;
+  seo_keywords?: string | null;
+  meta_description?: string | null;
+  sections: string; // JSON string
+  source: string;
+}
+
+function requirePool() {
+  const activePool = getPool();
+  if (!activePool) throw new Error('Database connection failed');
+  return activePool;
+}
+
+export async function fetchBlogDrafts() {
+  const [rows] = await requirePool().execute('SELECT * FROM blog_drafts ORDER BY created_at DESC');
+  return rows as any[];
+}
+
+export async function insertBlogDraft(data: BlogDraftInput) {
+  const [result] = await requirePool().execute(
+    `INSERT INTO blog_drafts (slug, title, category, summary, banner_url, author, read_time, seo_keywords, meta_description, sections, source, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      data.slug, data.title, data.category, data.summary, data.banner_url || null,
+      data.author, data.read_time, data.seo_keywords || null, data.meta_description || null,
+      data.sections, data.source, new Date().toISOString(),
+    ]
+  );
+  return { id: (result as mysql.ResultSetHeader).insertId };
+}
+
+export async function deleteBlogDraftById(id: number) {
+  await requirePool().execute('DELETE FROM blog_drafts WHERE id = ?', [id]);
+  return { success: true };
+}
+
+/**
+ * Moves a draft into the live blogs table in one transaction. If the draft's
+ * slug is already taken, a short suffix is added. Returns null when the draft
+ * doesn't exist.
+ */
+export async function publishBlogDraft(id: number): Promise<{ slug: string } | null> {
+  const conn = await requirePool().getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.execute('SELECT * FROM blog_drafts WHERE id = ? FOR UPDATE', [id]);
+    const draft = (rows as any[])[0];
+    if (!draft) {
+      await conn.rollback();
+      return null;
+    }
+
+    let slug: string = draft.slug;
+    const [taken] = await conn.execute('SELECT id FROM blogs WHERE slug = ? LIMIT 1', [slug]);
+    if ((taken as any[]).length > 0) slug = `${slug}-${Math.floor(100 + Math.random() * 900)}`;
+
+    await conn.execute(
+      `INSERT INTO blogs (slug, title, category, summary, banner_url, author, read_time, seo_keywords, meta_description, sections, views, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      [
+        slug, draft.title, draft.category, draft.summary, draft.banner_url,
+        draft.author, draft.read_time, draft.seo_keywords, draft.meta_description,
+        draft.sections, new Date().toISOString(),
+      ]
+    );
+    await conn.execute('DELETE FROM blog_drafts WHERE id = ?', [id]);
+    await conn.commit();
+    return { slug };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 export async function fetchBlogAnalyticsStats() {
     const activePool = getPool();
     if (activePool) {

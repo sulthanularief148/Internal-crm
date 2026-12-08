@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   BookOpen, Edit, Trash2, Plus, X, ArrowUp, ArrowDown,
-  Loader2, Eye, Clock, FileText, Laptop, Smartphone, Tablet, Globe, BarChart2
+  Loader2, Eye, Clock, FileText, Laptop, Smartphone, Tablet, Globe, BarChart2, Send, Sparkles
 } from 'lucide-react';
 import { apiClient } from "@/lib/apiClient";
 
@@ -19,6 +19,9 @@ interface Section {
 
 export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
   const [blogs, setBlogs] = useState<any[]>([]);
+  const [drafts, setDrafts] = useState<any[]>([]);
+  const [reviewingDraftId, setReviewingDraftId] = useState<number | null>(null);
+  const [draftBusyId, setDraftBusyId] = useState<number | null>(null);
   const [analytics, setAnalytics] = useState<{ views: any[]; logs: any[] }>({ views: [], logs: [] });
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<'dashboard' | 'editor'>('dashboard');
@@ -39,11 +42,13 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [blogsRes, statsRes] = await Promise.all([
+      const [blogsRes, statsRes, draftsRes] = await Promise.all([
         apiClient.fetch('/api/blogs'),
         apiClient.fetch('/api/blogs/analytics', { headers: { Authorization: `Bearer ${token}` } }),
+        apiClient.fetch('/api/blogs/drafts'),
       ]);
       if (blogsRes.ok) { const d = await blogsRes.json(); setBlogs(d.blogs || []); }
+      if (draftsRes.ok) { const d = await draftsRes.json(); setDrafts(d.drafts || []); }
       if (statsRes.ok) { const d = await statsRes.json(); setAnalytics(d); }
     } catch (err) {
       console.error('Failed to load blog data:', err);
@@ -66,6 +71,7 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
   };
 
   const resetForm = () => {
+    setReviewingDraftId(null);
     setEditingId(null); setTitle(''); setCategory('engineering'); setSummary('');
     setBannerUrl(''); setAuthor('WebFarm Technical Writer'); setReadTime('5 min read');
     setSeoKeywords(''); setMetaDescription('');
@@ -82,7 +88,11 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ id: editingId, title, category, summary, banner_url: bannerUrl, author, read_time: readTime, seo_keywords: seoKeywords, meta_description: metaDescription, sections }),
       });
-      if (response.ok) { resetForm(); setViewMode('dashboard'); await loadData(); }
+      if (response.ok) {
+        // A reviewed draft is now live, so remove it from the drafts list.
+        if (reviewingDraftId) await apiClient.fetch(`/api/blogs/drafts?id=${reviewingDraftId}`, { method: 'DELETE' });
+        resetForm(); setViewMode('dashboard'); await loadData();
+      }
       else { const d = await response.json(); setActionError(d.message || 'Error processing blog.'); }
     } catch { setActionError('Network error.'); }
     finally { setSaving(false); }
@@ -95,6 +105,36 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
     try { setSections(typeof blog.sections === 'string' ? JSON.parse(blog.sections) : blog.sections); }
     catch { setSections([{ subtitle: '', text: blog.sections || '', image_url: '' }]); }
     setViewMode('editor');
+  };
+
+  const handleReviewDraft = (draft: any) => {
+    handleEditBlog(draft);
+    setEditingId(null);
+    setReviewingDraftId(draft.id);
+  };
+
+  const handlePublishDraft = async (draft: any) => {
+    if (!confirm(`Publish "${draft.title}" to webfarmtech.com now?`)) return;
+    setDraftBusyId(draft.id);
+    try {
+      const r = await apiClient.fetch('/api/blogs/drafts/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: draft.id }),
+      });
+      if (r.ok) await loadData(); else alert('Failed to publish draft.');
+    } catch { alert('Network error.'); }
+    finally { setDraftBusyId(null); }
+  };
+
+  const handleDeleteDraft = async (draft: any) => {
+    if (!confirm(`Discard the draft "${draft.title}"?`)) return;
+    setDraftBusyId(draft.id);
+    try {
+      const r = await apiClient.fetch(`/api/blogs/drafts?id=${draft.id}`, { method: 'DELETE' });
+      if (r.ok) await loadData(); else alert('Failed to discard draft.');
+    } catch { alert('Network error.'); }
+    finally { setDraftBusyId(null); }
   };
 
   const handleDeleteBlog = async (id: number) => {
@@ -259,6 +299,38 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
             </div>
           </div>
 
+          {/* Drafts waiting for review */}
+          {drafts.length > 0 && (
+            <div className="card overflow-hidden">
+              <div className="px-4 py-3 border-b border-[var(--border)] flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <h3 className="text-xs font-semibold text-zinc-300">Drafts waiting for review ({drafts.length})</h3>
+                <span className="text-[11px] text-zinc-600 ml-auto">Not visible on the website until published</span>
+              </div>
+              <div className="divide-y divide-[var(--border)]">
+                {drafts.map(draft => (
+                  <div key={draft.id} className="px-4 py-3.5 flex items-center gap-3 hover:bg-[var(--surface-hover)] transition-all">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-medium text-white truncate">{draft.title}</div>
+                      <div className="text-[11px] text-zinc-500 truncate mt-0.5">
+                        {draft.category} · {draft.source === 'automation' ? 'Written by Claude' : 'Saved draft'} · {new Date(draft.created_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <button onClick={() => handleReviewDraft(draft)} disabled={draftBusyId === draft.id} className="px-3 py-1.5 card text-zinc-300 text-xs font-medium hover:bg-[var(--surface-hover)] transition-all flex items-center gap-1.5">
+                      <Edit className="w-3.5 h-3.5" /> Review
+                    </button>
+                    <button onClick={() => handlePublishDraft(draft)} disabled={draftBusyId === draft.id} className="btn-primary flex items-center gap-1.5">
+                      {draftBusyId === draft.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />} Publish
+                    </button>
+                    <button onClick={() => handleDeleteDraft(draft)} disabled={draftBusyId === draft.id} className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-all" title="Discard draft">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Articles Table */}
           <div className="card overflow-hidden">
             <div className="overflow-x-auto">
@@ -307,7 +379,7 @@ export default function CrmInsightsPanel({ token }: CrmInsightsPanelProps) {
         /* EDITOR */
         <form onSubmit={handleSubmitBlog} className="card p-5 sm:p-6 space-y-5 max-w-4xl mx-auto">
           <h3 className="text-[15px] font-semibold text-white border-b border-[var(--border)] pb-3">
-            {editingId ? 'Edit Article' : 'New Article'}
+            {editingId ? 'Edit Article' : reviewingDraftId ? 'Review Draft' : 'New Article'}
           </h3>
 
           {actionError && (
