@@ -3,6 +3,16 @@ import { fetchBlogsList, insertBlogPost, updateBlogPost, deleteBlogPostById } fr
 import { requireAuth, unauthorizedResponse } from "@/lib/auth";
 import { hasValidBlogApiKey } from "@/lib/apiKey";
 import { isRateLimited, clientKeyFromRequest } from "@/lib/rateLimit";
+// Admin session, or the BLOG_API_KEY used by the automated writer.
+async function authorise(req: Request, action: string) {
+  if (await requireAuth(req)) return null;
+  if (!hasValidBlogApiKey(req)) return unauthorizedResponse();
+  if (isRateLimited(clientKeyFromRequest(req, `blog-${action}`))) {
+    return NextResponse.json({ message: 'Too many requests, try again later.' }, { status: 429 });
+  }
+  return null;
+}
+
 // Helper to convert title to URL slug
 function generateSlug(title: string): string {
   return title
@@ -15,8 +25,8 @@ function generateSlug(title: string): string {
 
 // 1. GET: Fetch list of blog articles (Public)
 export async function GET(req: Request) {
-    const auth = await requireAuth(req);
-    if (!auth) return unauthorizedResponse();
+    const denied = await authorise(req, 'list');
+    if (denied) return denied;
   try {
     const list = await fetchBlogsList();
     return NextResponse.json({ blogs: list }, { status: 200 });
@@ -66,10 +76,10 @@ export async function POST(req: Request) {
   }
 }
 
-// 3. PATCH: Update an existing blog article (Admin authorized)
+// 3. PATCH: Update an existing blog article (admin session or BLOG_API_KEY)
 export async function PATCH(req: Request) {
-    const auth = await requireAuth(req);
-    if (!auth) return unauthorizedResponse();
+    const denied = await authorise(req, 'patch');
+    if (denied) return denied;
   try {
     
 
@@ -106,10 +116,10 @@ export async function PATCH(req: Request) {
   }
 }
 
-// 4. DELETE: Remove blog article (Admin authorized)
+// 4. DELETE: Remove blog article (admin session or BLOG_API_KEY)
 export async function DELETE(req: Request) {
-    const auth = await requireAuth(req);
-    if (!auth) return unauthorizedResponse();
+    const denied = await authorise(req, 'delete');
+    if (denied) return denied;
   try {
     const { searchParams } = new URL(req.url);
     const idString = searchParams.get('id');
