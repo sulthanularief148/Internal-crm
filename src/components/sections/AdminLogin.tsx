@@ -64,7 +64,7 @@ export default function AdminLogin({ onSuccess }: AdminLoginProps) {
           </div>
 
           <div className="mb-10">
-            <h2 className="text-3xl font-bold text-white mb-3">WebFarm ERP</h2>
+            <h2 className="text-3xl font-bold text-white mb-3">WebFarm Technovate Admin</h2>
             <p className="text-[#a78bfa] text-sm leading-relaxed flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               Internal access only.

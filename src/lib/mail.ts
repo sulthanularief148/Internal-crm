@@ -33,7 +33,7 @@ export async function sendLeadAlert(data: {
   const mailSubject = `🚨 [NEW LEAD ${data.lead_id}] ${data.name} - ${data.service_required}`;
   const mailHtml = `
     <div style="font-family: sans-serif; color: #1e293b; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; padding: 24px; border-radius: 12px;">
-      <h2 style="color: #2563eb; margin-top: 0;">New WebFarm CRM Lead Logged</h2>
+      <h2 style="color: #2563eb; margin-top: 0;">New enquiry from webfarmtech.com</h2>
       <p style="font-size: 14px; color: #64748b;">A new project scope or quote proposal request has been recorded.</p>
       <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
       
@@ -87,7 +87,7 @@ export async function sendLeadAlert(data: {
   if (transporter && smtpUser) {
     try {
       await transporter.sendMail({
-        from: `"WebFarm CRM Alert" <noreply@webfarmtech.com>`,
+        from: `"WebFarm Admin Alert" <noreply@webfarmtech.com>`,
         to: 'quotes@webfarmtech.com, sales@webfarmtech.com',
         subject: mailSubject,
         html: mailHtml
@@ -114,7 +114,7 @@ export async function sendCustomerConfirmation(data: {
   const mailHtml = `
     <div style="font-family: sans-serif; color: #1e293b; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; padding: 24px; border-radius: 12px;">
       <div style="text-align: center; margin-bottom: 24px;">
-        <h2 style="color: #2563eb; margin: 0;">WebFarm Technology</h2>
+        <h2 style="color: #2563eb; margin: 0;">WebFarm Technovate</h2>
         <span style="font-size: 10px; font-weight: bold; color: #64748b; letter-spacing: 2px; text-transform: uppercase;">Solutions Engineering</span>
       </div>
       
@@ -131,11 +131,11 @@ export async function sendCustomerConfirmation(data: {
         </ul>
       </div>
 
-      <p style="font-size: 15px; line-height: 1.6;">Thank you for choosing WebFarm Technology. Let's build together.</p>
+      <p style="font-size: 15px; line-height: 1.6;">Thank you for choosing WebFarm Technovate. Let's build together.</p>
       
       <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
       <p style="font-size: 12px; color: #64748b; text-align: center;">
-        WebFarm Technology Studio, Collectorate Colony, Aminjikarai, Chennai, Greater Chennai, Tamil Nadu 600029 — <a href="mailto:hello@webfarmtech.com" style="color: #2563eb;">hello@webfarmtech.com</a>
+        WebFarm Technovate LLP · Cuddalore, India · Riyadh, Saudi Arabia — <a href="mailto:info@webfarmtech.com" style="color: #2563eb;">info@webfarmtech.com</a>
       </p>
     </div>
   `;
@@ -170,12 +170,12 @@ export async function sendDoubleOptInVerification(data: {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
   const verifyLink = `${siteUrl}/api/subscribers/verify?token=${data.opt_in_token}`;
 
-  const mailSubject = `Verify your newsletter subscription to WebFarm Technology`;
+  const mailSubject = `Verify your newsletter subscription to WebFarm Technovate`;
   const mailHtml = `
     <div style="font-family: sans-serif; color: #1e293b; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; padding: 24px; border-radius: 12px;">
       <h2 style="color: #2563eb; text-align: center; margin-top: 0;">Stay Ahead with Technology</h2>
       <p style="font-size: 15px; line-height: 1.6;">Hello ${data.name},</p>
-      <p style="font-size: 15px; line-height: 1.6;">Thank you for subscribing to WebFarm Technology updates. Please verify your email address to confirm your subscription and join our community.</p>
+      <p style="font-size: 15px; line-height: 1.6;">Thank you for subscribing to WebFarm Technovate updates. Please verify your email address to confirm your subscription and join our community.</p>
       
       <div style="text-align: center; margin: 32px 0;">
         <a href="${verifyLink}" style="background: linear-gradient(135deg, #2563eb 0%, #8b5cf6 100%); color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(37,99,235,0.2);">
@@ -220,13 +220,13 @@ export async function sendWelcomeNewsletterEmail(data: {
   const smtpUser = process.env.SMTP_USER;
   const transporter = getTransporter();
 
-  const mailSubject = `Welcome to WebFarm Technology community!`;
+  const mailSubject = `Welcome to WebFarm Technovate community!`;
   const mailHtml = `
     <div style="font-family: sans-serif; color: #1e293b; max-width: 600px; margin: auto; border: 1px solid #e2e8f0; padding: 24px; border-radius: 12px;">
       <h2 style="color: #2563eb; text-align: center; margin-top: 0;">Subscription Confirmed! 🎉</h2>
       <p style="font-size: 15px; line-height: 1.6;">Hello ${data.name},</p>
-      <p style="font-size: 15px; line-height: 1.6;">Welcome to the WebFarm Technology community. Your subscription has been verified successfully.</p>
-      <p style="font-size: 15px; line-height: 1.6;">You will now receive AI insights, custom software guides, cloud architecture walkthroughs, and updates about our upcoming platforms (like FusionERP and DropTaxi).</p>
+      <p style="font-size: 15px; line-height: 1.6;">Welcome to the WebFarm Technovate community. Your subscription has been verified successfully.</p>
+      <p style="font-size: 15px; line-height: 1.6;">You will now receive AI insights, custom software guides, cloud architecture walkthroughs, and updates about our products, including the Merxso ERP platform.</p>
 
       <div style="background: #f8fafc; padding: 16px; border-radius: 8px; border: 1px solid #e2e8f0; margin: 24px 0; font-size: 13px;">
         <span style="font-weight: bold; display: block; margin-bottom: 4px;">Subscriber ID:</span>
@@ -273,7 +273,7 @@ export async function sendCRMStatusEmail(
       <p style="font-size: 15px; line-height: 1.6; white-space: pre-line;">${body}</p>
       <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 24px 0;" />
       <p style="font-size: 11px; color: #94a3b8; text-align: center;">
-        You are receiving this transactional update regarding your inquiry with WebFarm Technology.
+        You are receiving this transactional update regarding your inquiry with WebFarm Technovate.
       </p>
     </div>
   `;

@@ -14,7 +14,7 @@ export async function GET(req: Request) {
       return new Response(
         `<html>
           <head>
-            <title>Verification Error - WebFarm Technology</title>
+            <title>Verification Error - WebFarm Technovate</title>
             <style>
               body { font-family: -apple-system, sans-serif; background: #050816; color: white; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
               .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 400px; }
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
       return new Response(
         `<html>
           <head>
-            <title>Subscription Verified - WebFarm Technology</title>
+            <title>Subscription Verified - WebFarm Technovate</title>
             <style>
               body { font-family: -apple-system, sans-serif; background: #ffffff; color: #0f172a; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
               .card { background: #ffffff; border: 1px solid rgba(0,0,0,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.05); max-width: 400px; }
@@ -61,7 +61,7 @@ export async function GET(req: Request) {
           <body>
             <div class="card">
               <h1>Subscription Verified!</h1>
-              <p>Thank you for subscribing to WebFarm Technology newsletter. Welcome to our community.</p>
+              <p>Thank you for subscribing to WebFarm Technovate newsletter. Welcome to our community.</p>
               <div>Subscriber ID:</div>
               <div class="id">${result.subscriber.subscriber_id}</div>
               <br/>
@@ -75,7 +75,7 @@ export async function GET(req: Request) {
       return new Response(
         `<html>
           <head>
-            <title>Verification Error - WebFarm Technology</title>
+            <title>Verification Error - WebFarm Technovate</title>
             <style>
               body { font-family: -apple-system, sans-serif; background: #050816; color: white; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
               .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 400px; }

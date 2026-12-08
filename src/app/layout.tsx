@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GrowthOS | Revenue Intelligence",
-  description: "Enterprise lead intelligence and revenue operations workspace.",
+  title: "WebFarm Technovate Admin",
+  description: "Blogs, leads and subscribers for webfarmtech.com.",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
