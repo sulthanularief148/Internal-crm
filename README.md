@@ -1,5 +1,7 @@
 # WebFarm Internal CRM
 
+**Live:** [admin.webfarmtech.com](https://admin.webfarmtech.com) (admin login required)
+
 **The private admin console behind webfarmtech.com: lead pipeline, newsletter subscribers and blog publishing in one Next.js app.**
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
