@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { addPartners, claude, f, freshDatabase, owner, partner } from '../db/setup';
+import { addPartners, claude, f, freshDatabase, owner, partner, PDF } from '../db/setup';
+import { addDays, mondayOf, todayIn } from '@/lib/dates';
 import { exec, one } from '@/server/db';
+import { insertEnquiry } from '@/server/enquiries';
+import { closeImport } from '@/server/importer';
 import { createKey, listKeys, revokeKey } from '@/server/keys';
 import { allow, backToClaude, readAsk } from '@/server/oauth';
 
@@ -22,6 +25,7 @@ const { GET: whereToSignIn } = await import('@/app/.well-known/oauth-protected-r
 const { GET: howToSignIn } = await import('@/app/.well-known/oauth-authorization-server/route');
 const { GET: listOperations } = await import('@/app/api/v1/route');
 const { POST: runOne } = await import('@/app/api/v1/[operation]/route');
+const { POST: upload } = await import('@/app/api/upload/[token]/route');
 
 const headers = (pass?: string, more: Record<string, string> = {}) => ({ host: 'panel.example.com', 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(pass ? { authorization: `Bearer ${pass}` } : {}), ...more });
 const say = (pass: string | undefined, method: string, params: unknown = {}, more?: Record<string, string>) =>
@@ -177,6 +181,69 @@ describe('what Claude can do', async () => {
     expect((await call('add_money', { kind: 'cost', what: 'Pens' })).text).toContain('also needs amount');
     expect((await call('add_money', { kind: 'cost', what: 'Pens', amount: 20, from: 'Zed' })).text).toBe('Who paid: no partner called "Zed". Use Asha, Bilal, Chitra, Dev, Esha or bank');
     expect((await call('add_task', { title: 'Call', colour: 'red' })).text).toContain('no field called colour');
+  });
+
+  it('keeps the pipeline and the tasks up to date', async () => {
+    const changed = await call('update_company', { company: 'Coral Reef Tours', new_name: 'Coral Reef Travels', city: 'Kochi', next_step: 'Visit the shop', next_date: '2020-01-03' });
+    expect(changed.out.company).toMatchObject({ company: 'Coral Reef Travels', city: 'Kochi', next_step: 'Visit the shop' });
+    expect((await call('list_companies', { due: 'late' })).out).toMatchObject({ total: 2 });
+    expect((await call('get_company', { company: 'reef' })).out).toMatchObject({ company: 'Coral Reef Travels', history: expect.arrayContaining([expect.objectContaining({ by: expect.stringContaining('Claude') })]) });
+
+    const made = await call('add_task', { title: 'Order the company seal', who: 'Bilal', due: '2020-01-05', for_company: 'reef' });
+    expect(made.out.saved).toBe(true);
+    expect((await call('list_tasks', { due: 'late' })).out).toMatchObject([{ task: 'Order the company seal', who: 'Bilal', company: 'Coral Reef Travels' }]);
+    expect((await call('update_task', { task: 'company seal', status: 'done', result: 'Ordered from the shop' })).out.task).toMatchObject({ status: 'done', result: 'Ordered from the shop' });
+    expect((await call('list_tasks')).out).toEqual([]);
+  });
+
+  it('follows a project from its price to its fee question', async () => {
+    const p = await call('add_project', { name: 'Reef booking site', client: 'Coral Reef Travels', price: 20000, for_company: 'reef' });
+    expect(p.out.page).toContain('/projects/');
+    const paid = await call('add_money', { kind: 'client', what: 'First payment', amount: 8000, to: 'bank', on_date: '2026-12-28', project: 'reef' });
+    expect(paid.out.entry).toMatchObject({ amount: 8000, received_by: 'WebFarm bank' });
+    expect((await call('update_project', { project: 'reef', status: 'active', due_on: '2027-02-01' })).out.project).toMatchObject({ status: 'active', received: 8000, still_to_receive: 12000 });
+    expect((await call('list_projects')).out).toHaveLength(1);
+    expect((await call('update_project', { project: 'reef', work_fee: 50 })).text).toContain('no field called work_fee');
+
+    const q = await call('ask_partners', { title: 'Open the bank account in January?' });
+    await call('record_answer', { question_id: q.out.id, partner: 'Bilal', answer: 'yes', how: 'Meeting' });
+    expect((await call('list_questions')).out[0]).toMatchObject({ question: 'Open the bank account in January?', answers: [{ partner: 'Bilal', answer: 'yes', how: 'Meeting' }] });
+  });
+
+  it('corrects an entry and puts its bill beside it', async () => {
+    const { no } = (await call('list_money', { text: 'seal' })).out.entries[0];
+    expect((await call('update_money', { no, amount: 550, supplier: 'Seal shop' })).out.entry).toMatchObject({ amount: 550, supplier: 'Seal shop' });
+    const link = await call('photo_link', { no, proves: 'bill', title: 'Seal bill' });
+    const token = link.out.send_file_to.split('/').pop();
+    const sent = await upload(new Request(link.out.send_file_to, { method: 'POST', body: new Uint8Array(PDF) }), { params: Promise.resolve({ token }) });
+    expect(await sent.json()).toEqual({ saved: true });
+    expect((await call('get_money', { no })).out).toMatchObject({ bill_proof: 'yes', payment_proof: 'no', files: ['Seal bill (bill)'] });
+    expect((await call('list_money', { proof: 'needed' })).out.entries.map((e: { no: number }) => e.no)).toContain(no);
+  });
+
+  it('counts the week, and takes numbers that were never logged', async () => {
+    const thisWeek = mondayOf(todayIn());
+    const before = addDays(thisWeek, -21);
+    expect((await call('weekly_numbers')).out.at(-1)).toMatchObject({ week: thisWeek, contacts: 1, conversations: 1 });
+    await call('save_week', { week: before, touches: 40, note: 'From the old sheet' });
+    expect((await call('weekly_numbers')).out).toContainEqual(expect.objectContaining({ week: before, contacts: 40, note: 'From the old sheet' }));
+    expect((await call('save_week', { week: addDays(before, 1), touches: 1 })).bad).toBe(true);
+  });
+
+  it('answers a website enquiry and moves it to the pipeline', async () => {
+    await insertEnquiry({ name: 'Farah', email: 'farah@example.com', company_name: 'Farah Cakes', service_required: 'Website', description: 'I need a shop.', budget: 'Not sure' }, []);
+    const { id } = (await call('list_enquiries', { text: 'farah' })).out.enquiries[0];
+    await call('update_enquiry', { id, status: 'Contacted', note: 'Called back' });
+    expect((await call('get_enquiry', { id })).out).toMatchObject({ status: 'Contacted', notes: [expect.objectContaining({ text: 'Called back' })] });
+    expect((await call('enquiry_to_pipeline', { id })).out.page).toContain('/pipeline/lead_');
+    expect((await call('get_company', { company: 'Farah Cakes' })).out.stage).toBe('Warm');
+    expect((await call('history', { who: 'claude', limit: 5 })).out.length).toBe(5);
+  });
+
+  it('gives an address for the old records only while the import is open', async () => {
+    expect((await call('import_link')).out.send_file_to).toMatch(/\/api\/upload\/[\w-]{20,}$/);
+    await closeImport(owner);
+    expect((await call('import_link')).text).toContain('The import is closed');
   });
 
   it('has no way to delete, change shares or make logins', async () => {
