@@ -1,229 +1,90 @@
-import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
-import { LeadService } from '@/core/services/LeadService';
-import { requireAuth, unauthorizedResponse } from "@/lib/auth";
-import {
-  intakeCorsHeaders,
-  intakePreflight,
-  intakeRateLimit,
-} from '@/lib/publicIntake';
+import { PanelError } from '@/lib/fields';
+import { baseUrl } from '@/server/api';
+import { insertEnquiry, type NewEnquiry } from '@/server/enquiries';
+import { MAX_FILE, sniff, type Upload } from '@/server/files';
+import { looksLikeEmail, sendEnquiryAlert, sendEnquiryReceived } from '@/server/mail';
+import { shrink } from '@/server/shrink';
+import { limitAttempts } from '@/server/users';
+import { ipOf, jsonBody, later, limitVisitor, preflight, publicly, said } from '@/server/visitors';
 
-// Helper to sanitize filename
-function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9.-]/g, '_');
+export const maxDuration = 60;
+
+export { preflight as OPTIONS };
+
+const ENDINGS = ['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg', '.zip'];
+
+function browserOf(agent: string): { device: string; browser: string } {
+  const device = /tablet|ipad/i.test(agent) ? 'Tablet' : /mobile/i.test(agent) ? 'Mobile' : 'Desktop';
+  const browser = /edg/i.test(agent) ? 'Edge' : /firefox|fxios/i.test(agent) ? 'Firefox' : /chrome|crios/i.test(agent) ? 'Chrome' : /safari/i.test(agent) ? 'Safari' : 'Unknown Browser';
+  return { device, browser };
 }
 
-// Browsers preflight the cross-origin form post from webfarmtech.com.
-export async function OPTIONS(req: Request) {
-  return intakePreflight(req);
+async function readFiles(form: FormData): Promise<{ key: string; upload: Upload }[]> {
+  const out: { key: string; upload: Upload }[] = [];
+  for (const [key, file] of form.entries()) {
+    if (!(file instanceof File) || !file.name || !file.size) continue;
+    const ending = /\.[a-z0-9]+$/i.exec(file.name)?.[0].toLowerCase() ?? '';
+    if (!ENDINGS.includes(ending)) throw new PanelError(`File type ${ending || 'without an ending'} is not supported.`);
+    if (file.size > MAX_FILE) throw new PanelError(`File ${file.name} exceeds the 4MB limit.`);
+    if (out.length === 6) throw new PanelError('Send 6 files at most.');
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const kind = sniff(bytes, file.name);
+    if (!kind) throw new PanelError(`File ${file.name} could not be read. Send it as PDF, Word, Excel, JPG, PNG or ZIP.`);
+    out.push({ key, upload: { name: file.name, ...(kind.startsWith('image/') ? await shrink(bytes) : { bytes }) } });
+  }
+  return out;
 }
 
-// 1. POST: Intake Form (Contact, Quote, Proposal with uploads)
-//
-// Public: this is the contact form on webfarmtech.com, whose visitors have no
-// account and no token. It previously required a bearer token, which meant no
-// inquiry from the website could ever be submitted. Protection is the origin
-// allowlist, per-IP rate limiting and the hp_email honeypot below.
-export async function POST(req: Request) {
-  const cors = intakeCorsHeaders(req);
+/**
+ * The project enquiry form on webfarmtech.com. Public, because a visitor has no
+ * account. See src/server/visitors.ts for what protects it.
+ */
+export async function POST(req: Request): Promise<Response> {
+  return publicly(req, 'Internal server error processing lead.', async () => {
+    await limitVisitor(req, 'inquiry');
+    let f: Record<string, unknown>;
+    let form: FormData | null = null;
+    if ((req.headers.get('content-type') ?? '').includes('multipart/form-data')) {
+      form = await req.formData().catch(() => null);
+      if (!form) throw new PanelError('The form could not be read. Send it again.');
+      f = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === 'string'));
+    } else f = await jsonBody(req);
 
-  const limited = intakeRateLimit(req, 'inquiry');
-  if (limited) return limited;
+    // People never see this field, so only a robot fills it in.
+    if (said(f.hp_email)) return { body: { message: 'Spam validation triggered.', success: true } };
 
-
-  try {
-    const contentType = req.headers.get('content-type') || '';
-    let fields: any = {};
-    let fileUrls: { [key: string]: string } = {};
-
-    // Get telemetry from headers
-    const userAgent = req.headers.get('user-agent') || '';
-    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || '127.0.0.1';
-    const cfCountry = req.headers.get('cf-ipcountry') || '';
-
-    // Parse Device and Browser simply from User-Agent
-    let device = 'Desktop';
-    if (/mobile/i.test(userAgent)) device = 'Mobile';
-    else if (/tablet/i.test(userAgent)) device = 'Tablet';
-
-    let browser = 'Unknown Browser';
-    if (/chrome|crios/i.test(userAgent)) browser = 'Chrome';
-    else if (/firefox|fxios/i.test(userAgent)) browser = 'Firefox';
-    else if (/safari/i.test(userAgent) && !/chrome/i.test(userAgent)) browser = 'Safari';
-    else if (/edge|edg/i.test(userAgent)) browser = 'Edge';
-
-    // ─── 1. Multipart Form Data (File Uploads) ──────────────────────
-    if (contentType.includes('multipart/form-data')) {
-      const formData = await req.formData();
-      
-      formData.forEach((value, key) => {
-        if (typeof value === 'string') {
-          fields[key] = value;
-        }
-      });
-
-      if (fields.hp_email) {
-        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200, headers: cors });
-      }
-
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads');
-      if (!fs.existsSync(uploadDir)) {
-        fs.mkdirSync(uploadDir, { recursive: true });
-      }
-
-      const allowedExts = ['.pdf', '.docx', '.xlsx', '.png', '.jpg', '.jpeg', '.zip'];
-
-      for (const [key, value] of formData.entries()) {
-        if (value instanceof File && value.name && value.size > 0) {
-          if (value.size > 100 * 1024 * 1024) {
-            return NextResponse.json({ message: `File ${value.name} exceeds 100MB limit.` }, { status: 400, headers: cors });
-          }
-
-          const ext = path.extname(value.name).toLowerCase();
-          if (!allowedExts.includes(ext)) {
-            return NextResponse.json({ message: `File type ${ext} is not supported.` }, { status: 400, headers: cors });
-          }
-
-          const filename = `${Date.now()}-${sanitizeFilename(value.name)}`;
-          const filepath = path.join(uploadDir, filename);
-          const buffer = Buffer.from(await value.arrayBuffer());
-          fs.writeFileSync(filepath, buffer);
-          
-          fileUrls[key] = `/uploads/${filename}`;
-        }
-      }
-    } else {
-      // ─── 2. Standard JSON Body ────────────────────────────────────
-      fields = await req.json();
-      if (fields.hp_email) {
-        return NextResponse.json({ message: 'Spam validation triggered.', success: true }, { status: 200, headers: cors });
-      }
-    }
-
-    // Required fields check
-    const name = fields.name;
-    const email = fields.email;
-    const description = fields.description || fields.projectDescription || '';
-    const serviceRequired = fields.service_required || fields.serviceRequired || fields.product || 'Software Consultation';
-
-    if (!name || !email || !description) {
-      return NextResponse.json({ message: 'Name, Email, and Project Description are required.' }, { status: 400, headers: cors });
-    }
-
-    // Assemble unified database payload
-    const payload = {
-      name,
-      company_name: fields.company_name || fields.companyName || '',
-      job_title: fields.job_title || fields.jobTitle || '',
-      email,
-      phone: fields.phone || '',
-      country_code: fields.country_code || fields.countryCode || '',
-      country: fields.country || '',
-      state: fields.state || '',
-      city: fields.city || '',
-      
-      service_required: serviceRequired,
-      industry: fields.industry || fields.businessIndustry || '',
-      company_size: fields.company_size || fields.companySize || '',
-      description,
-      required_features: fields.required_features || fields.requiredFeatures || '',
-      existing_website: fields.existing_website || fields.existingWebsite || '',
-      preferred_technology: fields.preferred_technology || fields.preferredTechnology || '',
-      preferred_timeline: fields.preferred_timeline || fields.preferredTimeline || '',
-      contact_preference: fields.contact_preference || fields.contactPreference || '',
-      
-      budget: fields.budget || 'Under ₹25,000',
-      
-      document_url: fileUrls.document || fileUrls.documentFile || '',
-      images_url: fileUrls.images || fileUrls.imageFile || '',
-      wireframes_url: fileUrls.wireframes || fileUrls.wireframeFile || '',
-      
-      user_country: cfCountry || fields.country || '',
-      browser,
-      device,
-      utm_source: fields.utm_source || '',
-      utm_medium: fields.utm_medium || '',
-      utm_campaign: fields.utm_campaign || '',
-      utm_term: fields.utm_term || '',
-      utm_content: fields.utm_content || '',
-      referral_source: fields.referral_source || req.headers.get('referer') || '',
-      ip_address: ip
+    /** The website has sent both company_name and companyName over the years. */
+    const get = (...names: string[]) => names.map((n) => said(f[n])).find(Boolean) ?? '';
+    const data: NewEnquiry & Record<string, string> = {
+      name: get('name'), email: get('email'), description: get('description', 'projectDescription'),
+      service_required: get('service_required', 'serviceRequired', 'product') || 'Software Consultation', budget: get('budget') || 'Under ₹25,000',
+      company_name: get('company_name', 'companyName'), job_title: get('job_title', 'jobTitle'), phone: get('phone'), country_code: get('country_code', 'countryCode'),
+      country: get('country'), state: get('state'), city: get('city'), industry: get('industry', 'businessIndustry'), company_size: get('company_size', 'companySize'),
+      required_features: get('required_features', 'requiredFeatures'), existing_website: get('existing_website', 'existingWebsite'),
+      preferred_technology: get('preferred_technology', 'preferredTechnology'), preferred_timeline: get('preferred_timeline', 'preferredTimeline'),
+      contact_preference: get('contact_preference', 'contactPreference'), utm_source: get('utm_source'), utm_medium: get('utm_medium'), utm_campaign: get('utm_campaign'),
+      utm_term: get('utm_term'), utm_content: get('utm_content'), referral_source: get('referral_source') || (req.headers.get('referer') ?? ''),
+      user_country: req.headers.get('cf-ipcountry') || req.headers.get('x-vercel-ip-country') || get('country'), ip_address: ipOf(req), ...browserOf(req.headers.get('user-agent') ?? ''),
     };
+    if (!data.name || !data.email || !data.description) throw new PanelError('Name, Email, and Project Description are required.');
 
-    // Store in DB & Trigger Business Logic
-    const result = await LeadService.processNewInquiry(payload);
+    const files = form ? await readFiles(form) : [];
+    const { id, lead_id } = await insertEnquiry(data, files);
 
-    return NextResponse.json({
-      message: 'Proposal request filed successfully.',
-      success: true,
-      lead_id: result.lead_id,
-      db: result.db
-    }, { status: 201, headers: cors });
-
-  } catch (err: any) {
-    console.error('❌ POST /api/inquiries error:', err);
-    return NextResponse.json({ message: 'Internal server error processing lead.' }, { status: 500, headers: cors });
-  }
-}
-
-// 2. GET: List all CRM leads (Admin authentication required)
-export async function GET(req: Request) {
-  const auth = await requireAuth(req);
-  if (!auth) return unauthorizedResponse();
-  
-  try {
-    const list = await LeadService.getLeads();
-    return NextResponse.json({ inquiries: list }, { status: 200 });
-  } catch (err) {
-    console.error('❌ GET /api/inquiries error:', err);
-    return NextResponse.json({ message: 'Error querying CRM database.' }, { status: 500 });
-  }
-}
-
-// 3. PATCH: Update CRM lead lifecycle (Admin authentication required)
-export async function PATCH(req: Request) {
-  const auth = await requireAuth(req);
-  if (!auth) return unauthorizedResponse();
-
-  try {
-    const body = await req.json();
-    const { id, ...updates } = body;
-
-    if (!id) {
-      return NextResponse.json({ message: 'Lead ID is required for update.' }, { status: 400 });
+    // The enquiry is safe by now. A mail problem is written to the log and
+    // never shown to the visitor.
+    const mail = {
+      lead_id, name: data.name, company_name: data.company_name!, email: data.email, phone: [data.country_code, data.phone].filter(Boolean).join(' '),
+      country: data.country!, service_required: data.service_required, budget: data.budget, description: data.description,
+    };
+    later(`Alert for ${lead_id}`, () => sendEnquiryAlert(mail, `${baseUrl(req)}/enquiries/${id}`, files.length));
+    if (looksLikeEmail(data.email)) {
+      later(`Confirmation for ${lead_id}`, async () => {
+        // Keeps the form from being used to flood someone else's inbox.
+        await limitAttempts(`confirm:${data.email.toLowerCase()}`, 3, 60);
+        await sendEnquiryReceived(mail);
+      });
     }
-
-    const result = await LeadService.updateLead(parseInt(id), updates);
-
-    if (result.success) {
-      return NextResponse.json({ message: 'Lead updated successfully.', success: true }, { status: 200 });
-    } else {
-      return NextResponse.json({ message: 'Lead not found.' }, { status: 404 });
-    }
-  } catch (err) {
-    console.error('❌ PATCH /api/inquiries error:', err);
-    return NextResponse.json({ message: 'Internal server error updating lead.' }, { status: 500 });
-  }
-}
-
-// 4. DELETE: Remove lead entry (Admin authentication required)
-export async function DELETE(req: Request) {
-  const auth = await requireAuth(req);
-  if (!auth) return unauthorizedResponse();
-
-  try {
-    const { searchParams } = new URL(req.url);
-    const idString = searchParams.get('id');
-
-    if (!idString) {
-      return NextResponse.json({ message: 'Missing lead identifier.' }, { status: 400 });
-    }
-
-    await LeadService.deleteLead(parseInt(idString));
-    return NextResponse.json({ message: 'Lead deleted successfully.', success: true }, { status: 200 });
-  } catch (err) {
-    console.error('❌ DELETE /api/inquiries error:', err);
-    return NextResponse.json({ message: 'Error removing lead from database.' }, { status: 500 });
-  }
+    return { status: 201, body: { message: 'Proposal request filed successfully.', success: true, lead_id, db: 'MySQL' } };
+  });
 }
