@@ -1,8 +1,8 @@
 # Automated blog drafts
 
-Claude (or any script) can send blog posts to the admin as **drafts**. A draft
-never shows on webfarmtech.com until someone presses **Publish** in
-Blogs → "Drafts waiting for review".
+Claude (or any script) can send articles to the panel as **drafts**. A draft
+never shows on webfarmtech.com until the owner presses **Publish** on the **Blog**
+page, where drafts to check are listed first.
 
 ## Setup (once)
 
@@ -15,7 +15,9 @@ Blogs → "Drafts waiting for review".
 The key can create drafts (`POST /api/blogs/drafts`) and publish new posts
 directly (`POST /api/blogs`, same body; `author` and `read_time` required).
 It can also fix or remove posts: `PATCH /api/blogs` with `{ id, ...fields }`
-and `DELETE /api/blogs?id=<id>`. `GET /api/blogs` lists published posts (all of them are public anyway). Each route allows 10 posts per 15 minutes.
+and `DELETE /api/blogs?id=<id>`. `GET /api/blogs` lists published posts (all of
+them are public anyway). Each kind of request is allowed 10 times in 15 minutes.
+What the key changes shows in **History** as "Blog writer".
 
 ## Sending a draft
 
