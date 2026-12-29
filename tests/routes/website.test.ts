@@ -65,6 +65,22 @@ describe('the contact form', async () => {
     expect(alert.html + reply.html).not.toMatch(/<b>Eve|<img/);
   });
 
+  it('does not carry adverts typed as a name into someone else\'s inbox', async () => {
+    await POST(ask('/api/inquiries', { body: { ...good, name: 'You won! See evil.example/now', service_required: 'Click https://evil.example', email: 'victim@example.com' } }));
+    await settle();
+    const reply = sent.find((m) => m.to === 'victim@example.com')!;
+    expect(reply.html).toContain('Hello there,');
+    expect(reply.subject + reply.html).not.toContain('evil.example');
+    // The team still sees exactly what was typed.
+    expect(sent[0].html).toContain('evil.example/now');
+    for (const [name, greeting] of [['Dr. A.P.J. Example', 'Dr. A.P.J. Example'], ['முகமது', 'முகமது'], ['محمد', 'محمد'], ["Mary O'Neil-Rao", 'Mary O&#39;Neil-Rao'], ['www.evil.example', 'there'], ['x'.repeat(90), 'there']]) {
+      sent.length = 0;
+      await POST(ask('/api/inquiries', { body: { ...good, name, email: `${Math.random().toString(36).slice(2)}@example.com` } }));
+      await settle();
+      expect(sent[1].html).toContain(`Hello ${greeting},`);
+    }
+  });
+
   it('keeps the enquiry when the mail server is down', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const push = vi.spyOn(sent, 'push').mockImplementation(() => {
@@ -167,6 +183,13 @@ describe('the newsletter', async () => {
     expect(await (await GET(ask(new URL(link).pathname + new URL(link).search, { method: 'GET' }))).text()).toContain('already subscribed');
     await settle();
     expect(sent).toHaveLength(2);
+  });
+
+  it('greets by name only when it reads like one', async () => {
+    await POST(ask('/api/subscribers', { body: { name: 'Free money: bit.example/x', email: 'someone.else@example.com', gdpr_consent: true } }));
+    await settle();
+    expect(sent[0].html).toContain('Hello there,');
+    expect(sent[0].html).not.toContain('bit.example');
   });
 
   it('says so when the address is already there, wrong or missing', async () => {

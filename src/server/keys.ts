@@ -51,11 +51,19 @@ export async function revokeKey(actor: Actor, id: string): Promise<void> {
 
 const CLAUDE = (id: string): Actor => ({ id, name: 'Claude', role: 'claude', partner_id: null });
 
+/**
+ * For "FROM wf_tokens t": passes and upload addresses stand for the key or
+ * connection that made them. They work while that is on, and while the owner
+ * who made it can sign in.
+ */
+export const ALIVE = `JOIN wf_tokens c ON c.id = IF(t.kind = 'key', t.id, t.client_id) AND c.kind IN ('key', 'grant') AND c.revoked_at IS NULL
+  JOIN wf_users u ON u.id = c.user_id AND u.active = 1 AND u.role = 'owner'`;
+
 /** Who a key or connection belongs to, or null when it is not valid. */
 export async function actorForKey(key: string | null | undefined): Promise<Actor | null> {
   if (!key || key.length < 40 || key.length > 200) return null;
   const row = await one<{ id: string; kind: string; client_id: string | null; expires_at: string | null; last_used_at: string | null }>(
-    `SELECT id, kind, client_id, expires_at, last_used_at FROM wf_tokens WHERE hash = ? AND kind IN ('key', 'access') AND revoked_at IS NULL`,
+    `SELECT t.id, t.kind, t.client_id, t.expires_at, t.last_used_at FROM wf_tokens t ${ALIVE} WHERE t.hash = ? AND t.kind IN ('key', 'access') AND t.revoked_at IS NULL`,
     [sha256(key)],
   );
   if (!row || (row.expires_at && row.expires_at < now())) return null;

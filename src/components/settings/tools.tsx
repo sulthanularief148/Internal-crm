@@ -2,7 +2,7 @@
 
 import { KeyRound, Lock, LogOut, MessageCircle, MonitorSmartphone, Moon, Power, Smartphone, Sun, Upload, UserPlus } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
-import { changePassword, createKey, importRecords, inviteUser, renewInvite, revokeKey, saveMyName, setImportOpen, setTheme, setUserActive, signOutOthers } from '@/app/actions';
+import { changePassword, createKey, importRecords, inviteUser, renewInvite, revokeKey, saveMyName, saveWhoIAm, setImportOpen, setTheme, setUserActive, signOutOthers } from '@/app/actions';
 import { Password } from '@/components/shell/door-forms';
 import { CopyText } from '@/components/subscriber-tools';
 import { ConfirmButton, useRun } from '@/components/ui/confirm';
@@ -17,6 +17,20 @@ export function MyName({ name }: { name: string }) {
       <div className="min-w-0 flex-1 basis-60"><Text name="name" label="Your name" defaultValue={name} autoComplete="name" /></div>
       <Submit className="btn">Save</Submit>
     </ActionForm>
+  );
+}
+
+/** Asked once, because the owner's first login does not say which partner it belongs to. */
+export function WhoAmI({ partners }: { partners: { id: string; name: string }[] }) {
+  const [pending, go] = useRun();
+  return (
+    <section className="board p-4 sm:p-5" aria-labelledby="who-am-i">
+      <h2 id="who-am-i">Which partner are you?</h2>
+      <p className="mt-1.5 max-w-[62ch]">The panel then fills in your name when you add a bill, and you can answer the partners&rsquo; questions yourself.</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {partners.map((p) => <button key={p.id} type="button" className="btn" disabled={pending} onClick={() => go(() => saveWhoIAm(p.id))}>{p.name}</button>)}
+      </div>
+    </section>
   );
 }
 

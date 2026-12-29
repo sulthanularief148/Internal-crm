@@ -44,6 +44,12 @@ export async function addPartners(): Promise<void> {
   }
 }
 
+/** The people and the connection behind the three actors above, as they are saved. */
+export async function addLogins(): Promise<void> {
+  for (const a of [owner, partner]) await exec('INSERT INTO wf_users (id, name, email, role, partner_id, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [a.id, a.name, `${a.id}@example.com`, a.role, a.partner_id, 'x', '2026-01-01T00:00:00.000Z']);
+  await exec('INSERT INTO wf_tokens (id, kind, name, hash, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)', [claude.id, 'key', claude.name, 'x', owner.id, '2026-01-01T00:00:00.000Z']);
+}
+
 /** The smallest valid pictures, so tests need no files. */
 export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 export const JPG = Buffer.concat([Buffer.from('ffd8ffe000104a46494600010100000100010000', 'hex'), Buffer.alloc(40, 1), Buffer.from('ffd9', 'hex')]);

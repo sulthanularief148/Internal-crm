@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
-import { addPartners, claude, f, freshDatabase, JPG, owner, partner, PDF } from '../db/setup';
+import { addLogins, addPartners, claude, f, freshDatabase, JPG, owner, partner, PDF } from '../db/setup';
 import { exec, one, query } from '@/server/db';
 
 /** Receipts coming in and going out: who may see them, and what a private address allows. */
@@ -16,7 +16,8 @@ const { createEntry, getEntry, cancelEntry } = await import('@/server/money');
 const { makeLink } = await import('@/server/links');
 const { removeFile, dropFile } = await import('@/server/files');
 const { closeImport, openImport } = await import('@/server/importer');
-const { startSession } = await import('@/server/session');
+const { startSession, withUser } = await import('@/server/session');
+const { createKey, revokeKey } = await import('@/server/keys');
 const { setUserActive, signOutEverywhere, userForSession } = await import('@/server/users');
 const { createLead } = await import('@/server/leads');
 const upload = await import('@/app/api/upload/[token]/route');
@@ -31,14 +32,26 @@ const open = (id: string, q = '', headers: Record<string, string> = {}) => getFi
 const get = (what: string) => download(new Request(`${SITE}/export/${what}`), { params: Promise.resolve({ what }) });
 const bill = (what = 'Company seal') => createEntry(owner, f({ kind: 'cost', what, amount: '500', from: 'asha', category: 'Office' }));
 const signInAs = async (id: string) => {
-  await exec('INSERT IGNORE INTO wf_users (id, name, email, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, id === 'user_owner' ? 'Asha' : 'Bilal', `${id}@example.com`, id === 'user_owner' ? 'owner' : 'partner', 'x', '2026-01-01T00:00:00.000Z']);
   const { session_v } = (await one<{ session_v: number }>('SELECT session_v FROM wf_users WHERE id = ?', [id]))!;
   await startSession((await userForSession(id, session_v))!);
 };
 
 freshDatabase();
 beforeAll(addPartners);
+beforeAll(addLogins);
 beforeEach(() => jar.clear());
+
+describe('a page', () => {
+  it('loads nothing for a stranger, or for a cookie someone made up', async () => {
+    const load = vi.fn(async () => 'figures');
+    await expect(withUser(load)).rejects.toThrow('NEXT_REDIRECT');
+    jar.set('wf_session', 'made-up');
+    await expect(withUser(load)).rejects.toThrow('NEXT_REDIRECT');
+    expect(load).not.toHaveBeenCalled();
+    await signInAs('user_partner');
+    expect((await withUser(load))[1]).toBe('figures');
+  });
+});
 
 describe('a private address for one photo', () => {
   it('takes a large phone photo once, makes it smaller and ticks the bill', async () => {
@@ -75,8 +88,17 @@ describe('a private address for one photo', () => {
     expect(await query(`SELECT file_id FROM wf_attachments WHERE target_id = ?`, [e.id])).toEqual([]);
   });
 
+  it('stops with the connection that made it', async () => {
+    const { id } = await createKey(owner, f({ name: 'Program' }));
+    const e = await bill();
+    const token = await makeLink({ ...claude, id }, { for: 'proof', entry_id: e.id, role: 'bill' });
+    await revokeKey(owner, id);
+    expect((await sendTo(token, PDF)).status).toBe(410);
+    expect((await getEntry(e.id))!.files).toEqual([]);
+  });
+
   it('takes the old records only while the import is open', async () => {
-    const token = await makeLink(owner, { for: 'import' });
+    const token = await makeLink(claude, { for: 'import' });
     expect((await sendTo(token, 'not json')).status).toBe(400);
     const bundle = JSON.stringify({ format: 'webfarm-panel/1', leads: [{ ref: 'row-1', company: 'Old Record Traders' }] });
     const first = await sendTo(token, bundle);

@@ -2,6 +2,7 @@ import 'server-only';
 import { PanelError } from '@/lib/fields';
 import type { Actor } from './actor';
 import { exec, newId, now, one } from './db';
+import { ALIVE } from './keys';
 import { newSecret, sha256 } from './passwords';
 
 /** What a private upload address may be used for. */
@@ -23,7 +24,7 @@ export async function makeLink(actor: Actor, use: LinkUse): Promise<string> {
 /** Reads an address back. Its one use is taken only when the work succeeds. */
 export async function openLink(token: string): Promise<{ id: string; actor: Actor; use: LinkUse }> {
   const row = token.length < 40 || token.length > 80 ? null : await one<{ id: string; name: string; client_id: string; meta: string; expires_at: string }>(
-    `SELECT id, name, client_id, meta, expires_at FROM wf_tokens WHERE hash = ? AND kind = 'link' AND revoked_at IS NULL`, [sha256(token)],
+    `SELECT t.id, t.name, t.client_id, t.meta, t.expires_at FROM wf_tokens t ${ALIVE} WHERE t.hash = ? AND t.kind = 'link' AND t.revoked_at IS NULL`, [sha256(token)],
   );
   if (!row || row.expires_at < now()) throw new PanelError('This address has been used or is too old. Ask for a new one', 410);
   const m = JSON.parse(row.meta) as { use: LinkUse; role: Actor['role']; partner_id: string | null };

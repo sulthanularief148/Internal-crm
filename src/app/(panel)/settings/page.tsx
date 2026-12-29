@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Download } from 'lucide-react';
 import { Page } from '@/components/shell/page';
-import { ChangePassword, Disconnect, ImportFile, ImportSwitch, Install, Invite, LoginTools, MakeKey, MyName, SignOutOthers, ThemePicker } from '@/components/settings/tools';
+import { ChangePassword, Disconnect, ImportFile, ImportSwitch, Install, Invite, LoginTools, MakeKey, MyName, SignOutOthers, ThemePicker, WhoAmI } from '@/components/settings/tools';
 import { CopyText } from '@/components/subscriber-tools';
 import { EditTargets } from '@/components/weekly/week-tools';
 import { agoLabel } from '@/lib/dates';
@@ -49,12 +49,14 @@ export default async function SettingsPage() {
   const working = logins.filter((l) => l.state === 'ready');
   const claude = keys.length > 0;
   const people = working.length === 1 ? 'Only you can sign in' : `${sentence(plural(working.length, 'person', 'people'))} can sign in`;
-  const free = partners.filter((p) => p.active && !logins.some((l) => l.partner_id === p.id));
+  const free = partners.filter((p) => p.active && !logins.some((l) => l.partner_id === p.id)).map((p) => ({ id: p.id, name: p.name }));
+  const me = partners.find((p) => p.id === user.partner_id);
 
   return (
     <Page before="Settings" title={owner ? `${people}, and Claude is ${claude ? 'connected' : 'not connected yet'}.` : `You are signed in as ${user.name}.`}>
-      <Setting title="You" text={user.email}>
+      <Setting title="You" text={me ? <>{user.email}<br />Partner {me.name}</> : user.email}>
         <div className="space-y-6">
+          {owner && !me && free.length > 0 && <WhoAmI partners={free} />}
           <MyName name={user.name} />
           <ThemePicker now={theme === 'light' || theme === 'dark' ? theme : 'auto'} />
           <div className="flex flex-wrap gap-2"><ChangePassword /><SignOutOthers /></div>
@@ -84,7 +86,7 @@ export default async function SettingsPage() {
               );
             })}
           </ul>
-          <div className="mt-4"><Invite partners={free.map((p) => ({ id: p.id, name: p.name }))} /></div>
+          <div className="mt-4"><Invite partners={free} /></div>
         </Setting>
       )}
 

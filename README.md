@@ -32,16 +32,16 @@ It is made for a phone first. Bills are photographed, shrunk on the phone and at
 
 - **Money is a double-entry book.** Every entry moves an amount from one account to another, in whole paise. Balances, totals and fees are always worked out from the entries and never stored, so they cannot drift apart. Entries are cancelled with a reason, never deleted.
 - **Two levels of login.** An owner can do everything. A partner can add and change records, but cannot remove them, change shares or make logins. The server checks this for every change, not only the buttons.
-- **Claude has less reach than a partner.** It connects by OAuth 2.1 (with PKCE) to a small MCP server with 30 operations. It cannot delete, cancel, change shares or fees, make logins or publish, and the history marks everything it changed. See [`docs/claude-connection.md`](docs/claude-connection.md).
+- **Claude has less reach than a partner.** It connects by OAuth 2.1 (with PKCE) to a small MCP server with about 30 operations. It cannot delete, cancel, change shares or fees, make logins or publish, and the history marks everything it changed. See [`docs/claude-connection.md`](docs/claude-connection.md).
 - **Photos stay out of the chat.** To add a photo, Claude gets an address that takes one file, once, within 20 minutes.
 - **Pages are drawn on the server**, with the few interactive parts sent to the browser. The charts are plain SVG written for this panel, checked for colour-blind readers and for both themes.
 
 ### Security
 
 - Passwords are salted **scrypt** hashes. Sessions are signed, `HttpOnly`, `SameSite` cookies that end everywhere when a password changes or a login is turned off.
-- Keys, invite links, sign-in codes and passes are kept only as fingerprints.
-- Guessing is limited in the database, so the limit holds on every server.
-- The public forms answer browsers only on allowed websites, limit each visitor, and make everything a visitor typed safe before it goes into an email.
+- Keys, invite links, sign-in codes and passes are kept only as fingerprints. What a connection was given stops with it, and with the login that allowed it.
+- Guessing is limited in the database, so the limit holds on every server and for many tries sent at once.
+- The public forms answer browsers only on allowed websites, limit each visitor, and make everything a visitor typed safe before it goes into an email. A web address typed as a name is never mailed to anyone.
 - Uploaded files are recognised by their content, not their name, and open only for people who are signed in.
 - A content security policy, HSTS, `nosniff` and frame rules are set on every response.
 

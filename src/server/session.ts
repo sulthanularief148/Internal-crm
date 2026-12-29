@@ -37,18 +37,23 @@ export async function endSession(): Promise<void> {
   (await cookies()).delete(COOKIE);
 }
 
-/** Who is signed in. Asked once per request, however many parts need it. */
-export const currentUser = cache(async (): Promise<User | null> => {
+/** What the cookie says, when it is one this panel gave out. Needs no database. */
+const ticket = cache(async (): Promise<{ id: string; version: number } | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret(), { audience: 'panel', algorithms: ['HS256'] });
-    if (!payload.sub || typeof payload.v !== 'number') return null;
-    return await userForSession(payload.sub, payload.v);
+    return payload.sub && typeof payload.v === 'number' ? { id: payload.sub, version: payload.v } : null;
   } catch (err) {
     if ((err as { code?: string }).code?.startsWith('ERR_J')) return null;
     throw err;
   }
+});
+
+/** Who is signed in. Asked once per request, however many parts need it. */
+export const currentUser = cache(async (): Promise<User | null> => {
+  const t = await ticket();
+  return t && userForSession(t.id, t.version);
 });
 
 /** For pages: sends anyone who is not signed in to the sign-in page. */
@@ -63,11 +68,11 @@ export async function requireActor(): Promise<Actor> {
 }
 
 /**
- * Loads a page's data while the sign-in is being checked. Nothing is shown
- * unless the check passes, and only a browser with a cookie gets this far.
+ * Loads a page's data while the login is looked up. Nothing is shown unless
+ * that passes too, and a cookie this panel did not give out loads nothing.
  */
 export async function withUser<T>(load: () => Promise<T>): Promise<[User, T]> {
-  if (!(await cookies()).get(COOKIE)) redirect('/login');
+  if (!(await ticket())) redirect('/login');
   const data = load();
   data.catch(() => undefined);
   const user = await requireUser();

@@ -26,13 +26,20 @@ interface UserRow extends User {
 const COLUMNS = `id, name, email, role, partner_id, session_v, active, last_seen_at, created_at, password_hash, env_mark, invite_hash, invite_expires`;
 const INVITE_DAYS = 7;
 
-/** Slows down guessing. Counted in the database, so it holds on every server. */
+/**
+ * Slows down guessing. Counted in the database, so it holds on every server.
+ * A try is written down before the count, so that many tries sent at the same
+ * moment cannot slip past it. Refused tries are not kept.
+ */
 export async function limitAttempts(key: string, max: number, minutes: number, message = 'Too many tries. Wait 15 minutes and try again'): Promise<void> {
   const k = key.slice(0, 190);
   const since = new Date(Date.now() - minutes * 60_000).toISOString();
+  const { insertId } = await exec('INSERT INTO wf_attempts (k, at) VALUES (?, ?)', [k, now()]);
   const row = await one<{ n: number }>('SELECT COUNT(*) n FROM wf_attempts WHERE k = ? AND at > ?', [k, since]);
-  if (row!.n >= max) throw new PanelError(message, 429);
-  await exec('INSERT INTO wf_attempts (k, at) VALUES (?, ?)', [k, now()]);
+  if (row!.n > max) {
+    await exec('DELETE FROM wf_attempts WHERE id = ?', [insertId]);
+    throw new PanelError(message, 429);
+  }
   if (Math.random() < 0.02) await exec('DELETE FROM wf_attempts WHERE at < ? LIMIT 5000', [new Date(Date.now() - 86_400_000).toISOString()]);
 }
 
@@ -62,6 +69,8 @@ function envLogin(): { email: string; secret: string; mark: string; check(passwo
 }
 
 const WRONG = 'That email and password do not match';
+/** Checked when there is no such login, so that the answer takes as long and gives nothing away. */
+const NOBODY = `${'0'.repeat(32)}:${'0'.repeat(128)}`;
 
 export async function signIn(emailRaw: string, password: string, ip: string): Promise<User> {
   const email = emailRaw.trim().toLowerCase();
@@ -100,6 +109,7 @@ export async function signIn(emailRaw: string, password: string, ip: string): Pr
     const any = await one<{ n: number }>('SELECT COUNT(*) n FROM wf_users');
     if (!any!.n) throw new PanelError('Signing in is not set up yet', 500);
   }
+  if (!user?.password_hash && email !== env?.email) await verifyPassword(password, NOBODY);
   throw new PanelError(WRONG, 401);
 }
 
@@ -129,6 +139,10 @@ export async function listUsers(): Promise<LoginRow[]> {
     invite_expires: r.invite_expires,
     state: !r.active ? 'off' : r.password_hash || r.env_mark ? 'ready' : r.invite_expires && r.invite_expires > now() ? 'invited' : 'expired',
   }));
+}
+
+export function partnersWithoutLogin(): Promise<{ id: string; name: string }[]> {
+  return query('SELECT id, name FROM wf_partners p WHERE active = 1 AND NOT EXISTS (SELECT 1 FROM wf_users u WHERE u.partner_id = p.id) ORDER BY sort, name');
 }
 
 /** Makes a login for a partner and returns the secret part of the invite link. */
@@ -228,15 +242,30 @@ export async function changePassword(user: User, current: string, next: string):
   return clean((await byId(row.id))!);
 }
 
-export async function renameUser(actor: Actor, id: string, input: Fields): Promise<void> {
-  if (actor.id !== id) must(actor, 'logins');
+export async function renameUser(actor: Actor, input: Fields): Promise<void> {
   const name = input.text('name', { label: 'Name', required: true, max: 120 });
-  const partner = input.text('partner_id', { label: 'Partner', max: 24 });
   input.done();
-  if (partner && !(await one('SELECT id FROM wf_partners WHERE id = ?', [partner]))) throw new PanelError('Choose one of the partners');
-  // Linking a login to a partner decides whose answers it can give.
-  if (partner !== undefined) must(actor, 'logins');
-  await exec(`UPDATE wf_users SET name = ?${partner !== undefined ? ', partner_id = ?' : ''} WHERE id = ?`, partner !== undefined ? [name!, partner, id] : [name!, id]);
+  await exec('UPDATE wf_users SET name = ? WHERE id = ?', [name!, actor.id]);
+}
+
+/**
+ * Says which partner the owner is. The panel then fills in their name on a new
+ * bill, and they answer the partners' questions themselves. For everyone else
+ * the owner decides this when making the login.
+ */
+export async function saveWhoIAm(actor: Actor, partnerId: string): Promise<void> {
+  must(actor, 'logins');
+  const [p, taken] = await Promise.all([
+    one<{ name: string }>('SELECT name FROM wf_partners WHERE id = ?', [partnerId]),
+    one<{ id: string }>('SELECT id FROM wf_users WHERE partner_id = ? AND id <> ?', [partnerId, actor.id]),
+  ]);
+  if (!p) throw new PanelError('Choose one of the partners');
+  if (taken) throw new PanelError(`${p.name} already has a login`);
+  await tx(async (db) => {
+    // "Owner" is only what a first login is called until the panel knows who it is.
+    await db.exec(`UPDATE wf_users SET partner_id = ?, name = IF(name = 'Owner', ?, name) WHERE id = ?`, [partnerId, p.name, actor.id]);
+    await record(db, { ...actor, name: actor.name === 'Owner' ? p.name : actor.name }, { kind: 'edited', target_type: 'login', target_id: actor.id, summary: `Tied the owner's login to the partner ${p.name}` });
+  });
 }
 
 export async function setUserActive(actor: Actor, id: string, active: boolean): Promise<void> {

@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { insidePath } from '@/lib/address';
 import { Fields, PanelError } from '@/lib/fields';
 import type { Result } from '@/lib/result';
 import { andList, plural, sentence } from '@/lib/words';
@@ -31,8 +32,6 @@ const idOf = (form: FormData, key = 'id') => String(form.get(key) ?? '');
 // ── Signing in ──────────────────────────────────────────────────
 
 export async function signIn(form: FormData): Promise<Result> {
-  let next = String(form.get('next') ?? '/');
-  if (!/^\/(?![/\\])/.test(next)) next = '/';
   try {
     const user = await users.signIn(String(form.get('email') ?? ''), String(form.get('password') ?? ''), await clientIp());
     await startSession(user);
@@ -41,7 +40,7 @@ export async function signIn(form: FormData): Promise<Result> {
     console.error('Sign-in failed:', err);
     return { ok: false, message: 'The panel could not reach its database. Try again in a minute', at: Date.now() };
   }
-  redirect(next);
+  redirect(insidePath(form.get('next')));
 }
 
 export async function signOut(): Promise<void> {
@@ -303,8 +302,15 @@ export async function setUserActive(id: string, active: boolean): Promise<Result
 
 export async function saveMyName(form: FormData): Promise<Result> {
   return act(async (actor) => {
-    await users.renameUser(actor, idOf(form) || actor.id, read(form));
+    await users.renameUser(actor, read(form));
     return 'Saved';
+  });
+}
+
+export async function saveWhoIAm(partnerId: string): Promise<Result> {
+  return act(async (actor) => {
+    await users.saveWhoIAm(actor, partnerId);
+    return 'Saved. The panel fills in your name from now on';
   });
 }
 

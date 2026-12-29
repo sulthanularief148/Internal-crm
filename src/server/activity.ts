@@ -57,7 +57,7 @@ export function listActivity(f: ActivityFilter = {}): Promise<Activity[]> {
   }
   return query<Activity>(
     `SELECT ${COLUMNS}, IF(target_type = 'lead', (SELECT company FROM wf_leads WHERE wf_leads.id = target_id), NULL) about
-     FROM wf_activity WHERE ${parts.join(' AND ')} ORDER BY wf_activity.id DESC LIMIT ${Math.min(f.limit ?? 60, 200)}`,
+     FROM wf_activity WHERE ${parts.join(' AND ')} ORDER BY wf_activity.id DESC LIMIT ${Math.min(Math.max(1, f.limit ?? 60), 200)}`,
     params,
   );
 }

@@ -5,6 +5,7 @@ import { InOut } from '@/components/charts/money';
 import { Meter } from '@/components/charts/simple';
 import { ContactList } from '@/components/pipeline/contact-list';
 import { Field } from '@/components/pipeline/field';
+import { WhoAmI } from '@/components/settings/tools';
 import { AddButton } from '@/components/shell/add-button';
 import { Empty, Page, Part } from '@/components/shell/page';
 import { TaskRow } from '@/components/tasks/task-row';
@@ -14,6 +15,7 @@ import { rupees } from '@/lib/money';
 import { andList, dayLine, plural, sentence } from '@/lib/words';
 import { isEmptyPanel } from '@/server/importer';
 import { withUser } from '@/server/session';
+import { partnersWithoutLogin } from '@/server/users';
 import { today as loadToday, type Today } from '@/server/today';
 
 export const metadata: Metadata = { title: 'Today' };
@@ -26,8 +28,9 @@ function quiet(t: Today): string {
 }
 
 export default async function TodayPage() {
-  const [, [t, empty]] = await withUser(() => Promise.all([loadToday(), isEmptyPanel()]));
+  const [user, [t, empty]] = await withUser(() => Promise.all([loadToday(), isEmptyPanel()]));
   if (empty) return <FirstDay day={t.day} />;
+  const couldBe = user.role === 'owner' && !user.partner_id ? await partnersWithoutLogin() : [];
 
   // Today first, so what is late can never hide it.
   const contacts = [...t.now, ...t.late];
@@ -46,6 +49,7 @@ export default async function TodayPage() {
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-10">
+          {couldBe.length > 0 && <WhoAmI partners={couldBe} />}
           <Part title="Contact today" aside={<Link href="/pipeline?due=today" className="link text-sm">Open in Pipeline</Link>}>
             {contacts.length ? (
               <ContactList leads={contacts.slice(0, 8)} today={t.day} />

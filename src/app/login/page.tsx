@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Door } from '@/components/shell/door';
 import { SignInForm } from '@/components/shell/door-forms';
+import { insidePath } from '@/lib/address';
 import { currentUser } from '@/server/session';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -10,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
   // If the database is away the form still opens, and explains itself on trying.
   const user = await currentUser().catch(() => null);
-  if (user) redirect(next && /^\/(?![/\\])/.test(next) ? next : '/');
+  if (user) redirect(insidePath(next));
   return (
     <Door title="Sign in to run WebFarm.">
       <SignInForm next={next} />

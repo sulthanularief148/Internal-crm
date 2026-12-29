@@ -12,7 +12,8 @@ can also look things up and read out what needs attention today.
 3. Claude opens the panel. Sign in as the owner and tap **Allow**.
 
 The panel lists the connection under **Settings → Claude**. **Turn off** there
-ends it at once.
+ends it at once, together with any address it made for a photo. It also stops
+while the login that allowed it is turned off.
 
 ## What it can and cannot do
 
@@ -38,6 +39,13 @@ curl --data-binary @bill.jpg https://admin.webfarmtech.com/api/upload/<address>
 The address takes one photo or PDF of up to 4 MB, once, within 20 minutes. When
 Claude has no way to send a file, it gives you the page of the entry instead, and
 you add the photo there.
+
+## Records from the old sheets
+
+On a new panel Claude also has `import_link` and `close_import`. The first gives
+an address that takes a prepared file of old records. Sending the same file again
+adds nothing twice. The second ends the move once the totals were compared, and
+then both go away. The owner can open the import again in Settings.
 
 ## For a script or a scheduled job
 

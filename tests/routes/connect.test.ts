@@ -1,11 +1,10 @@
 import { createHash } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { addPartners, claude, f, freshDatabase, owner, partner, PDF } from '../db/setup';
+import { addLogins, addPartners, claude, f, freshDatabase, owner, partner, PDF } from '../db/setup';
 import { addDays, mondayOf, todayIn } from '@/lib/dates';
 import { exec, one } from '@/server/db';
 import { insertEnquiry } from '@/server/enquiries';
-import { closeImport } from '@/server/importer';
-import { createKey, listKeys, revokeKey } from '@/server/keys';
+import { actorForKey, createKey, listKeys, revokeKey } from '@/server/keys';
 import { allow, backToClaude, readAsk } from '@/server/oauth';
 
 /** The connection for Claude, from the first question to the last refusal. */
@@ -43,6 +42,7 @@ const withCode = async (more: Record<string, string> = {}) => passes({ grant_typ
 
 freshDatabase();
 beforeAll(addPartners);
+beforeAll(addLogins);
 
 describe('finding the sign-in', () => {
   it('refuses a stranger and says where to sign in', async () => {
@@ -110,7 +110,7 @@ describe('passes', () => {
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ token_type: 'Bearer', expires_in: 3600 });
     const tools = await read(await say(first.body.access_token, 'tools/list'));
-    expect(tools.result.tools.length).toBe(30);
+    expect(tools.result.tools.length).toBe(31);
     expect(tools.result.tools.every((t: { description: string; inputSchema: { type: string } }) => t.description && t.inputSchema.type === 'object')).toBe(true);
 
     const second = await passes({ grant_type: 'refresh_token', refresh_token: first.body.refresh_token, client_id: CLAUDE });
@@ -125,6 +125,20 @@ describe('passes', () => {
     await revokeKey(owner, connection.id);
     expect((await say(second.body.access_token, 'tools/list')).status).toBe(401);
     expect((await passes({ grant_type: 'refresh_token', refresh_token: second.body.refresh_token })).body.error).toBe('invalid_grant');
+  });
+
+  it('rests while the login that made it is turned off', async () => {
+    const { body } = await withCode();
+    const { key } = await createKey(owner, f({ name: 'Program' }));
+    const code = await allow(owner, readAsk(link, MCP));
+    const works = async () => [(await say(body.access_token, 'tools/list')).status, !!(await actorForKey(key))];
+    expect(await works()).toEqual([200, true]);
+    await exec('UPDATE wf_users SET active = 0 WHERE id = ?', [owner.id]);
+    expect(await works()).toEqual([401, false]);
+    expect((await passes({ grant_type: 'refresh_token', refresh_token: body.refresh_token })).body.error).toBe('invalid_grant');
+    expect((await passes({ grant_type: 'authorization_code', code, code_verifier: verifier, client_id: CLAUDE, redirect_uri: BACK })).body.error).toBe('invalid_grant');
+    await exec('UPDATE wf_users SET active = 1 WHERE id = ?', [owner.id]);
+    expect(await works()).toEqual([200, true]);
   });
 
   it('closes the connection when a code is used twice', async () => {
@@ -172,6 +186,17 @@ describe('what Claude can do', async () => {
     expect(b.out.no).toBe(a.out.entry.no);
     expect(b.out.note).toContain('already saved');
     expect((await call('money_summary')).out).toMatchObject({ spent: 500, partners: expect.arrayContaining([expect.objectContaining({ name: 'Asha', webfarm_owes: 500 })]) });
+  });
+
+  it('reads an amount as people write it, and puts up with odd numbers', async () => {
+    const made = await call('add_money', { kind: 'cost', what: 'Name board', amount: '1,250.50', from: 'Asha', category: 'Office' });
+    expect(made.out.entry.amount).toBe(1250.5);
+    expect((await call('add_money', { kind: 'cost', what: 'Name board', amount: '1,250.50', from: 'Asha', category: 'Office' })).out.no).toBe(made.out.entry.no);
+    const odd: [string, Record<string, unknown>][] = [
+      ['list_companies', { limit: -3, offset: -1 }], ['list_companies', { limit: 'lots' }], ['list_money', { limit: 0.5, offset: 1.5 }], ['list_tasks', { limit: -1 }], ['history', { limit: -1 }], ['weekly_numbers', { weeks: -2 }],
+      ['list_enquiries', { limit: 'x', offset: 'y' }],
+    ];
+    for (const [name, args] of odd) expect([name, (await call(name, args)).bad]).toEqual([name, false]);
   });
 
   it('asks back instead of guessing', async () => {
@@ -241,9 +266,12 @@ describe('what Claude can do', async () => {
   });
 
   it('gives an address for the old records only while the import is open', async () => {
+    const tools = async () => ((await read(await say(pass, 'tools/list'))).result.tools as { name: string }[]).map((t) => t.name);
+    expect(await tools()).toContain('import_link');
     expect((await call('import_link')).out.send_file_to).toMatch(/\/api\/upload\/[\w-]{20,}$/);
-    await closeImport(owner);
+    expect((await call('close_import')).out).toMatchObject({ saved: true, now_in_the_panel: { partners: 5 } });
     expect((await call('import_link')).text).toContain('The import is closed');
+    expect((await tools()).filter((n) => n.includes('import'))).toEqual([]);
   });
 
   it('has no way to delete, change shares or make logins', async () => {
@@ -271,7 +299,7 @@ describe('a key for programs', () => {
     expect((await ask(null, 'today')).status).toBe(401);
     expect((await listOperations(new Request(`${SITE}/api/v1`))).status).toBe(401);
     const list = await (await listOperations(new Request(`${SITE}/api/v1`, { headers: { 'x-api-key': key } }))).json();
-    expect(list.operations.length).toBe(30);
+    expect(list.operations.length).toBe(29);
     const r = await ask(key, 'today');
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toBe('private, no-store');

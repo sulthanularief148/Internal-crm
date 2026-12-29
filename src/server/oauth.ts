@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { PanelError } from '@/lib/fields';
 import { must, record, type Actor } from './actor';
 import { exec, newId, now, one, tx, type Db } from './db';
+import { ALIVE } from './keys';
 import { newSecret, sha256 } from './passwords';
 
 /**
@@ -112,7 +113,8 @@ function clientName(client: string, redirect: string): string {
 export async function exchangeCode(p: Params): Promise<Passes> {
   if (!p.code || !p.code_verifier) throw new OAuthError('invalid_request', 'code and code_verifier are needed');
   const row = await one<{ id: string; user_id: string; client_id: string | null; meta: string; expires_at: string; revoked_at: string | null }>(
-    `SELECT id, user_id, client_id, meta, expires_at, revoked_at FROM wf_tokens WHERE hash = ? AND kind = 'code'`, [sha256(p.code)],
+    `SELECT t.id, t.user_id, t.client_id, t.meta, t.expires_at, t.revoked_at FROM wf_tokens t JOIN wf_users u ON u.id = t.user_id AND u.active = 1 AND u.role = 'owner'
+     WHERE t.hash = ? AND t.kind = 'code'`, [sha256(p.code)],
   );
   if (!row) throw new OAuthError('invalid_grant', 'This code is not valid');
   if (row.revoked_at) {
@@ -142,8 +144,7 @@ export async function exchangeCode(p: Params): Promise<Passes> {
 export async function refreshPasses(p: Params): Promise<Passes> {
   if (!p.refresh_token) throw new OAuthError('invalid_request', 'refresh_token is needed');
   const row = await one<{ id: string; grant_id: string; meta: string; expires_at: string }>(
-    `SELECT t.id, t.client_id grant_id, t.meta, t.expires_at FROM wf_tokens t JOIN wf_tokens g ON g.id = t.client_id AND g.kind = 'grant' AND g.revoked_at IS NULL
-     WHERE t.hash = ? AND t.kind = 'refresh' AND t.revoked_at IS NULL`, [sha256(p.refresh_token)],
+    `SELECT t.id, t.client_id grant_id, t.meta, t.expires_at FROM wf_tokens t ${ALIVE} WHERE t.hash = ? AND t.kind = 'refresh' AND t.revoked_at IS NULL`, [sha256(p.refresh_token)],
   );
   if (!row || row.expires_at < now()) throw new OAuthError('invalid_grant', 'This connection has ended. Connect again');
   const client = (JSON.parse(row.meta) as { client_id: string }).client_id;

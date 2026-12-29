@@ -2,12 +2,13 @@ import 'server-only';
 import { Fields, PanelError } from '@/lib/fields';
 import { ENTRY_KINDS, partiesOf, partnerId, proofState, PROOF_VALUES } from '@/lib/ledger';
 import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
+import { toPaise } from '@/lib/money';
 import { CONTACT_RULES, PROJECT_STATUSES, STAGES, TASK_STATUSES, TOUCH_KINDS, TOUCH_RESULTS } from '@/lib/sales';
 import { historyOf, listActivity } from './activity';
 import type { Actor } from './actor';
 import { like, now, one, query } from './db';
 import { addEnquiryNote, enquiryToPipeline, getEnquiry, listEnquiries, readNotes, updateEnquiry } from './enquiries';
-import { importState } from './importer';
+import { closeImport, importState, rowCounts } from './importer';
 import { createLead, getLead, listLeads, logTouch, updateLead, type LeadRow } from './leads';
 import { makeLink } from './links';
 import { createEntry, getEntry, listEntries, moneyChoices, moneySummary, updateEntry, type EntryWithFiles } from './money';
@@ -45,7 +46,8 @@ const whole = (description: string): Schema => ({ type: 'integer', description }
 const rupeesIn = (description: string): Schema => ({ type: 'number', description: `${description}, in rupees` });
 
 const str = (v: unknown) => (typeof v === 'string' ? v : v === undefined || v === null ? undefined : String(v));
-const num = (v: unknown) => (v === undefined || v === null || v === '' ? undefined : Number(v));
+/** A whole number, or nothing when it is not one. */
+const num = (v: unknown) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? undefined : Math.trunc(Number(v)));
 const r = (paise: number) => paise / 100;
 const fields = (input: Input, drop: string[], partial = false) => new Fields(Object.fromEntries(Object.entries(input).filter(([k]) => !drop.includes(k))), { partial });
 
@@ -304,7 +306,7 @@ export const OPERATIONS: Operation[] = [
       // The same payment sent twice within minutes is a repeat, not a second payment.
       const twin = await one<{ id: string; no: number }>(
         `SELECT id, no FROM wf_entries WHERE kind = ? AND what = ? AND amount = ? AND COALESCE(on_date, '') = ? AND cancelled_at IS NULL AND created_at > ? LIMIT 1`,
-        [str(v.kind) ?? '', str(v.what)?.trim() ?? '', Math.round((num(v.amount) ?? 0) * 100), str(v.on_date) ?? '', new Date(Date.parse(now()) - 10 * 60_000).toISOString()],
+        [str(v.kind) ?? '', str(v.what)?.trim() ?? '', toPaise(str(v.amount) ?? '') ?? 0, str(v.on_date) ?? '', new Date(Date.parse(now()) - 10 * 60_000).toISOString()],
       );
       if (twin) return { saved: true, note: 'This was already saved a moment ago, so it was not added again', no: twin.no, page: entryPage(base, twin.no) };
       const made = await createEntry(a, fields(v, []));
@@ -450,7 +452,23 @@ export const OPERATIONS: Operation[] = [
       return { send_file_to: `${base}/api/upload/${await makeLink(a, { for: 'import' })}`, works_until: '20 minutes' };
     },
   },
+  {
+    name: 'close_import', title: 'Finish the move', reads: false, input: {},
+    description: 'Closes the import from the old sheets. Use it once, after the totals here were compared with the old files. The owner can open the import again in Settings.',
+    run: async (a) => {
+      await closeImport(a);
+      return { saved: true, now_in_the_panel: await rowCounts() };
+    },
+  },
 ];
+
+const MOVING = ['import_link', 'close_import'];
+
+/** What to offer Claude now. The tools for the move go away once it is done. */
+export async function offered(): Promise<Operation[]> {
+  const { open } = await importState();
+  return OPERATIONS.filter((o) => open || !MOVING.includes(o.name));
+}
 
 function pickWeek(w: { touches: number; conversations: number; meetings: number; proposals: number; wins: number }) {
   return { contacts: w.touches, conversations: w.conversations, meetings: w.meetings, proposals: w.proposals, wins: w.wins };

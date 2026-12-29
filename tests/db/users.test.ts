@@ -3,7 +3,7 @@ import { exec, one } from '@/server/db';
 import { actorForKey, createKey, listKeys, revokeKey } from '@/server/keys';
 import { hashPassword } from '@/server/passwords';
 import {
-  acceptInvite, actorOf, changePassword, inviteInfo, inviteUser, listUsers, renewInvite, setUserActive, signIn, signOutEverywhere, userForSession, type User,
+  acceptInvite, actorOf, changePassword, inviteInfo, inviteUser, limitAttempts, listUsers, renewInvite, saveWhoIAm, setUserActive, signIn, signOutEverywhere, userForSession, type User,
 } from '@/server/users';
 import { addPartners, claude, f, freshDatabase, partner } from './setup';
 
@@ -67,6 +67,17 @@ describe('logins', () => {
     expect((await signIn('bilal@example.com', 'four random words here', '2.2.2.2')).id).toBe(id);
   });
 
+  it('ties the owner to their own partner entry', async () => {
+    await expect(saveWhoIAm(partner, 'asha')).rejects.toThrow('Only the owner');
+    await expect(saveWhoIAm(claude, 'asha')).rejects.toThrow('Only the owner');
+    await expect(saveWhoIAm(actorOf(me), 'nobody')).rejects.toThrow('Choose one of the partners');
+    await expect(saveWhoIAm(actorOf(me), 'bilal')).rejects.toThrow('Bilal already has a login');
+    await saveWhoIAm(actorOf(me), 'asha');
+    me = (await userForSession(me.id, me.session_v))!;
+    // The first login is only called "Owner" until the panel knows who it is.
+    expect(me).toMatchObject({ partner_id: 'asha', name: 'Asha', role: 'owner' });
+  });
+
   it('turns a login off at once', async () => {
     const b = await signIn('bilal@example.com', 'four random words here', '2.2.2.2');
     await setUserActive(actorOf(me), b.id, false);
@@ -99,6 +110,13 @@ describe('logins', () => {
     await expect(signIn('owner@example.com', 'rescue password 42', '1.1.1.1')).resolves.toBeTruthy();
   });
 
+  it('counts tries that arrive at the same moment', async () => {
+    const all = await Promise.allSettled(Array.from({ length: 40 }, () => limitAttempts('burst', 10, 15)));
+    expect(all.filter((r) => r.status === 'fulfilled').length).toBeLessThanOrEqual(10);
+    // Refused tries are not kept, so waiting is always enough.
+    expect((await one<{ n: number }>(`SELECT COUNT(*) n FROM wf_attempts WHERE k = 'burst'`))!.n).toBeLessThanOrEqual(10);
+  });
+
   it('does not let a stranger lock the owner out', async () => {
     for (let i = 0; i < 12; i++) await signIn('owner@example.com', `guess ${i}`, '8.8.4.4').catch(() => undefined);
     await expect(signIn('owner@example.com', 'rescue password 42', '8.8.4.4')).rejects.toThrow('Too many tries');
@@ -108,7 +126,7 @@ describe('logins', () => {
 
 describe('keys for Claude', () => {
   it('works until it is turned off, and is only ever shown once', async () => {
-    const boss = { id: 'u', name: 'Asha', role: 'owner' as const, partner_id: null };
+    const boss = actorOf((await listUsers()).find((u) => u.role === 'owner')!);
     await expect(createKey(partner, f({}))).rejects.toThrow('Only the owner');
     const { id, key } = await createKey(boss, f({ name: 'Claude' }));
     expect(await actorForKey(key)).toMatchObject({ role: 'claude', name: 'Claude', id });

@@ -19,6 +19,19 @@ export const safe = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 
 const oneLine = (v: string, max = 160) => v.replace(/\s+/g, ' ').trim().slice(0, max);
 
+/**
+ * A visitor's words go back in an email only when they read like a name or a
+ * service. Anyone can type someone else's address into the form, and a web
+ * address in the "name" would turn our mail into their advert.
+ */
+function readsLikeName(v: string): string | null {
+  const t = oneLine(v, 200);
+  if (t.length > 60 || !/^[\p{L}\p{M}\p{N} .,'’&()/+-]+$/u.test(t)) return null;
+  return /[\p{L}\p{N}-]\.[\p{L}\p{N}]{2,}|\/\/|\bwww\b/iu.test(t) ? null : t;
+}
+
+const greet = (name: string) => `Hello ${safe(readsLikeName(name) ?? 'there')},`;
+
 export const looksLikeEmail = (v: string) => /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:]{2,}$/.test(v) && v.length <= 254;
 
 const HEAD = "font-family:'Inter Tight',Inter,Arial,sans-serif;color:#120d20;letter-spacing:-0.02em";
@@ -82,14 +95,15 @@ ${button(link, 'Open it in the panel')}`,
 }
 
 export function sendEnquiryReceived(e: Pick<EnquiryMail, 'lead_id' | 'name' | 'email' | 'service_required'>): Promise<boolean> {
+  const service = readsLikeName(e.service_required);
   return send({
     from: '"WebFarm Sales Team" <hello@webfarmtech.com>',
     to: e.email,
     subject: `Confirmation: We received your request [${e.lead_id}]`,
     html: page(
       'We received your request',
-      `<p style="${P}">Hello ${safe(oneLine(e.name))},</p>
-<p style="${P}">We have received your project request for <b style="color:#120d20">${safe(oneLine(e.service_required))}</b>. Its reference number is <b style="color:#120d20">${e.lead_id}</b>.</p>
+      `<p style="${P}">${greet(e.name)}</p>
+<p style="${P}">We have received your project request${service ? ` for <b style="color:#120d20">${safe(service)}</b>` : ''}. Its reference number is <b style="color:#120d20">${e.lead_id}</b>.</p>
 <p style="${P}">Our engineering team is reading your requirements and will reach out to you by email, or schedule a video call, within one business day.</p>
 <p style="margin:0 0 8px;font-size:15px;font-weight:600;color:#120d20">Next steps</p>
 <ul style="margin:0 0 20px;padding-left:20px;font-size:15px;line-height:1.7;color:#4f4866"><li>We go through the requirements and the technical architecture.</li><li>We work out the timeline and the milestones.</li><li>We offer you a time for a free call.</li></ul>
@@ -106,7 +120,7 @@ export function sendConfirmSubscription(s: { name: string; email: string; link: 
     subject: 'Verify your newsletter subscription to WebFarm Technovate',
     html: page(
       'Confirm your subscription',
-      `<p style="${P}">Hello ${safe(oneLine(s.name))},</p>
+      `<p style="${P}">${greet(s.name)}</p>
 <p style="${P}">Thank you for subscribing to WebFarm Technovate updates. Please confirm your email address to start receiving them.</p>
 ${button(s.link, 'Confirm subscription')}
 <p style="margin:0 0 6px;font-size:13px;color:#6f6786">If the button does not work, open this address in your browser:</p>
@@ -123,7 +137,7 @@ export function sendWelcome(s: { subscriber_id: string; name: string; email: str
     subject: 'Welcome to WebFarm Technovate community!',
     html: page(
       'Your subscription is confirmed',
-      `<p style="${P}">Hello ${safe(oneLine(s.name))},</p>
+      `<p style="${P}">${greet(s.name)}</p>
 <p style="${P}">Welcome to the WebFarm Technovate community. You will now receive AI insights, custom software guides, cloud architecture walkthroughs, and updates about our products, including the Merxso ERP platform.</p>
 <p style="${P};margin-bottom:0">Your subscriber number is <b style="color:#120d20">${s.subscriber_id}</b>.</p>`,
       'If you wish to unsubscribe, you can do so at any time with the unsubscribe link in our newsletters.',
