@@ -19,14 +19,14 @@ const store = globalThis as unknown as { wfPool?: mysql.Pool; wfReady?: Promise<
 
 function pool(): mysql.Pool {
   if (store.wfPool) return store.wfPool;
-  const { MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD } = process.env;
-  if (!MYSQL_HOST || !MYSQL_USER || !MYSQL_PASSWORD) throw new Error('The database is not configured');
+  const { MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE } = process.env;
+  if (!MYSQL_HOST || !MYSQL_USER || !MYSQL_PASSWORD || !MYSQL_DATABASE) throw new Error('The database is not configured');
   const p = mysql.createPool({
     host: MYSQL_HOST,
     port: MYSQL_PORT ? Number(MYSQL_PORT) : undefined,
     user: MYSQL_USER,
     password: MYSQL_PASSWORD,
-    database: process.env.MYSQL_DATABASE || 'u652341625_webfarm_tech',
+    database: MYSQL_DATABASE,
     charset: 'utf8mb4',
     waitForConnections: true,
     connectionLimit: 6,
