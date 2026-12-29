@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Fragment } from 'react';
+import { fileView } from '@/components/files/bus';
 import { SlipPair, type SlipFile } from '@/components/files/slip';
 import { dayLabel, monthLabel } from '@/lib/dates';
 import { partiesOf, PROOF_LABEL, proofState } from '@/lib/ledger';
@@ -28,7 +29,7 @@ export function movement(e: Pick<EntryWithFiles, 'kind' | 'debit' | 'credit'>, p
 /** For the middle of a line: "Paid by Asha" becomes "paid by Asha". */
 const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
-export const slipFiles = (e: Pick<EntryWithFiles, 'files'>): SlipFile[] => e.files.map((f) => ({ id: f.id, title: f.title, mime: f.mime, variants: f.variants, detail: f.detail, source_url: f.source_url, is_copy: f.is_copy, role: f.role }));
+export const slipFiles = (e: Pick<EntryWithFiles, 'files'>): SlipFile[] => e.files.map((f) => ({ ...fileView(f), role: f.role }));
 
 export function EntryList({ entries, partners, today, months }: { entries: EntryWithFiles[]; partners: Partner[]; today: string; months?: boolean }) {
   const groupOf = (e: EntryWithFiles) => (e.on_date ? monthLabel(e.on_date.slice(0, 7), true) : 'Date not known');

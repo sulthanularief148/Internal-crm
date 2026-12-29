@@ -11,39 +11,37 @@ import { TaskRow } from '@/components/tasks/task-row';
 import { Due } from '@/components/ui/due';
 import { dueLabel, longDayLabel } from '@/lib/dates';
 import { rupees } from '@/lib/money';
-import { andList, plural, sentence } from '@/lib/words';
+import { andList, dayLine, plural, sentence } from '@/lib/words';
 import { isEmptyPanel } from '@/server/importer';
 import { withUser } from '@/server/session';
 import { today as loadToday, type Today } from '@/server/today';
 
 export const metadata: Metadata = { title: 'Today' };
 
-function statement(t: Today): string {
-  const contacts = t.late.length + t.now.length;
-  const tasks = t.tasks.filter((x) => x.due && x.due <= t.day).length;
-  if (!contacts && !tasks) {
-    const next = t.soon[0];
-    if (!next) return 'Nothing is waiting today.';
-    const when = dueLabel(next.next_date, t.day).text;
-    return `Nothing is waiting today. Next is ${next.company}, ${when === 'Tomorrow' ? 'tomorrow' : `on ${when}`}.`;
-  }
-  const parts = [contacts && `${plural(contacts, 'company', 'companies')} to contact`, tasks && `${plural(tasks, 'task')} to finish`].filter(Boolean) as string[];
-  return `${sentence(andList(parts))} today.`;
+function quiet(t: Today): string {
+  const next = t.soon[0];
+  if (!next) return 'Nothing is waiting today.';
+  const when = dueLabel(next.next_date, t.day).text;
+  return `Nothing is waiting today. Next is ${next.company}, ${when === 'Tomorrow' ? 'tomorrow' : `on ${when}`}.`;
 }
 
 export default async function TodayPage() {
   const [, [t, empty]] = await withUser(() => Promise.all([loadToday(), isEmptyPanel()]));
   if (empty) return <FirstDay day={t.day} />;
 
-  const contacts = [...t.late, ...t.now];
-  const due = t.tasks.filter((x) => x.due && x.due <= t.day);
-  const later = t.tasks.filter((x) => !x.due || x.due > t.day);
+  // Today first, so what is late can never hide it.
+  const contacts = [...t.now, ...t.late];
+  const mine = t.tasks.filter((x) => x.status !== 'waiting');
+  const due = mine.filter((x) => x.due === t.day);
+  const late = mine.filter((x) => x.due! < t.day);
+  const tasks = [...due, ...late, ...mine.filter((x) => x.due! > t.day), ...t.tasks.filter((x) => x.status === 'waiting')];
   const m = t.money;
   const left = t.waiting;
 
   return (
     <Page
-      before={longDayLabel(t.day)} title={statement(t)}
+      before={longDayLabel(t.day)}
+      title={dayLine({ companies: t.now.length, tasks: due.length }, { companies: t.late.length, tasks: late.length }) ?? quiet(t)}
       band={<Field marks={t.marks} today={t.day} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} grow closed={false} />}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
@@ -59,8 +57,16 @@ export default async function TodayPage() {
             {contacts.length > 8 && <Link href="/pipeline?due=today" className="btn mt-3">Show all {contacts.length}</Link>}
           </Part>
 
+          <Part title="Tasks" aside={<Link href="/tasks" className="link text-sm">All tasks</Link>}>
+            {tasks.length ? (
+              <ul className="board rows">{tasks.slice(0, 7).map((x) => <TaskRow key={x.id} task={x} today={t.day} />)}</ul>
+            ) : (
+              <Empty title="No tasks due this week" action={<AddButton kind="task" className="btn"><Plus /> New task</AddButton>} />
+            )}
+          </Part>
+
           {t.soon.length > 0 && (
-            <Part title="Coming up this week">
+            <Part title="Coming up">
               <ul className="board rows">
                 {t.soon.slice(0, 6).map((l) => (
                   <li key={l.id}>
@@ -76,14 +82,6 @@ export default async function TodayPage() {
               </ul>
             </Part>
           )}
-
-          <Part title="Tasks" aside={<Link href="/tasks" className="link text-sm">All tasks</Link>}>
-            {t.tasks.length ? (
-              <ul className="board rows">{[...due, ...later].slice(0, 7).map((x) => <TaskRow key={x.id} task={x} today={t.day} />)}</ul>
-            ) : (
-              <Empty title="No tasks due this week" action={<AddButton kind="task" className="btn"><Plus /> New task</AddButton>} />
-            )}
-          </Part>
         </div>
 
         <div className="space-y-10">

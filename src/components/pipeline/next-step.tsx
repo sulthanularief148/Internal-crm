@@ -28,12 +28,13 @@ function StepForm({ lead, close }: { lead: NextValues; close: () => void }) {
 /** The one thing to do next, with the buttons to do it. */
 export function NextStep({ lead, today }: { lead: NextValues; today: string }) {
   const has = !!(lead.next_step || lead.next_date);
+  const long = (lead.next_step?.length ?? 0) > 70;
   return (
     <section className="board p-5" aria-label="Next step">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2 className="!text-[0.8125rem] !font-semibold !tracking-normal !text-faint">Next step</h2>
-          <p className={`mt-1 font-head text-[1.25rem] leading-snug tracking-[-0.012em] ${has ? 'font-semibold text-text' : 'text-faint'}`}>{lead.next_step ?? (lead.next_date ? 'Contact them' : 'Nothing planned yet')}</p>
+          <p className={`mt-1 ${long ? 'text-[1.0625rem]' : 'font-head text-[1.25rem] tracking-[-0.012em]'} leading-snug ${has ? 'font-semibold text-text' : 'text-faint'}`}>{lead.next_step ?? (lead.next_date ? 'Contact them' : 'Nothing planned yet')}</p>
           <Due day={lead.next_date} time={lead.next_time} today={today} className="mt-1 block !text-[0.9375rem]" />
         </div>
         <DrawerButton label={has ? 'Change' : 'Plan it'} icon={<PenLine />} title={`Next step for ${lead.company}`} className={`btn btn-sm flex-none ${has ? 'btn-quiet' : ''}`}>

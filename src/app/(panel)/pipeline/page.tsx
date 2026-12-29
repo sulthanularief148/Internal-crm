@@ -10,7 +10,7 @@ import { ClearFilters, Filter, SearchBox } from '@/components/ui/filters';
 import { first, shown, withQuery, type Query } from '@/lib/address';
 import { todayIn } from '@/lib/dates';
 import { isOpenStage } from '@/lib/sales';
-import { plural, sentence } from '@/lib/words';
+import { count, plural, sentence } from '@/lib/words';
 import { leadChoices, listLeads, pipelineMarks } from '@/server/leads';
 import { withUser } from '@/server/session';
 
@@ -48,7 +48,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const standing = [late && `${late} late`, now && `${now} for today`].filter(Boolean).join(' and ');
+  const standing = [now && `${count(now)} for today`, late && `${count(late)} late`].filter(Boolean).join(' and ');
   return (
     <Page
       before="Pipeline" title={`${sentence(plural(open.length, 'open company', 'open companies'))}${standing ? `, ${standing}` : ', and nothing is late'}.`}

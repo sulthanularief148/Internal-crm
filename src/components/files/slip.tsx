@@ -27,7 +27,7 @@ export function Slip({ files, at, big, sharp, className = '' }: { files: FileVie
     >
       {picture ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/files/${f.id}?v=${sharp ? 'view' : 'thumb'}`} alt="" loading="lazy" decoding="async" />
+        <img src={`/files/${f.id}?v=${sharp ? 'view' : 'thumb'}`} alt="" loading="lazy" decoding="async" style={f.wide ? { objectPosition: 'left top' } : undefined} />
       ) : (
         <span className="flex h-full w-full items-center justify-center text-[#6c6484]">{f.mime === 'application/pdf' ? <FileText className={big ? 'h-10 w-10' : 'h-5 w-5'} strokeWidth={1.5} /> : <FileSpreadsheet className={big ? 'h-10 w-10' : 'h-5 w-5'} strokeWidth={1.5} />}</span>
       )}

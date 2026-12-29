@@ -8,7 +8,7 @@ import { TaskForm } from '@/components/forms/task-form';
 import { openAdd } from '@/components/shell/bus';
 import { ConfirmButton } from '@/components/ui/confirm';
 import { Drawer } from '@/components/ui/drawer';
-import { addDays, dayLabel } from '@/lib/dates';
+import { addDays, dayLabel, TIME_ZONE, todayIn } from '@/lib/dates';
 import type { Task } from '@/server/tasks';
 import { TaskRow } from './task-row';
 
@@ -20,8 +20,8 @@ function groups(tasks: Task[], today: string): Group[] {
   const rest = open.filter((t) => t.status !== 'waiting');
   const week = addDays(today, 7);
   return [
-    { name: 'Late', late: true, tasks: rest.filter((t) => t.due && t.due < today) },
     { name: 'Today', tasks: rest.filter((t) => t.due === today) },
+    { name: 'Late', late: true, tasks: rest.filter((t) => t.due && t.due < today) },
     { name: 'In the next 7 days', tasks: rest.filter((t) => t.due && t.due > today && t.due <= week) },
     { name: 'Later', tasks: rest.filter((t) => t.due && t.due > week) },
     { name: 'No date', tasks: rest.filter((t) => !t.due) },
@@ -58,8 +58,8 @@ export function TaskBoard({ tasks, today, start, mayRemove }: { tasks: Task[]; t
           <>
             <WithChoices>{(choices) => <TaskForm key={task.id} task={task} choices={choices} onDone={close} />}</WithChoices>
             <div className="mt-6 flex items-center justify-between gap-3 text-[0.8125rem] text-faint">
-              <span>Added {dayLabel(task.added_on, today)}{task.done_at ? `, finished ${dayLabel(task.done_at.slice(0, 10), today)}` : ''}</span>
-              {mayRemove && <ConfirmButton label="Remove" icon={<Trash2 />} className="btn btn-quiet btn-sm !text-bad-text" title="Remove this task?" text="Use this for a task added by mistake. A task you decided against can be marked as dropped, so the reason stays." yes="Remove" run={() => removeTask(task.id)} onDone={close} />}
+              <span>Added {dayLabel(task.added_on, today)}{task.done_at ? `, finished ${dayLabel(todayIn(TIME_ZONE, new Date(task.done_at)), today)}` : ''}</span>
+              {mayRemove && <ConfirmButton label="Remove" icon={<Trash2 />} className="btn btn-quiet btn-sm !text-bad-text" title="Remove this task?" text="Use this for a task added by mistake. A task you decided against can be marked as closed, so the reason stays." yes="Remove" run={() => removeTask(task.id)} onDone={close} />}
             </div>
           </>
         )}

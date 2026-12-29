@@ -8,7 +8,7 @@ import { Due } from '@/components/ui/due';
 import { todayIn } from '@/lib/dates';
 import { rupees } from '@/lib/money';
 import { PROJECT_STATUS_LABEL } from '@/lib/sales';
-import { andList, plural, sentence } from '@/lib/words';
+import { andList, count, plural, sentence } from '@/lib/words';
 import { listPartners } from '@/server/partners';
 import { listProjects, type ProjectWithMoney } from '@/server/projects';
 import { withUser } from '@/server/session';
@@ -24,7 +24,7 @@ export default async function ProjectsPage() {
   const planned = projects.filter((p) => p.status === 'planned');
   const finished = projects.filter((p) => p.status === 'delivered' || p.status === 'closed');
   const toCome = projects.filter((p) => p.status !== 'closed').reduce((n, p) => n + Math.max(0, (p.price_paise ?? 0) - p.money.received), 0);
-  const words = [running.length && `${plural(running.length, 'project')} running`, planned.length && `${planned.length === projects.length ? plural(planned.length, 'project') : plural(planned.length, '', '').trim()} planned`].filter(Boolean) as string[];
+  const words = [running.length && `${plural(running.length, 'project')} running`, planned.length && `${planned.length === projects.length ? plural(planned.length, 'project') : count(planned.length)} planned`].filter(Boolean) as string[];
   const title = !projects.length ? 'No projects yet.' : `${words.length ? sentence(andList(words)) : 'No project is running'}${toCome ? `, with ${rupees(toCome)} still to come from clients.` : '.'}`;
   const name = (id: string | null) => partners.find((p) => p.id === id)?.name;
 

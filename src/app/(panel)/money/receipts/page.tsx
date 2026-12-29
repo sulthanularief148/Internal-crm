@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FolderUp } from 'lucide-react';
+import { fileView } from '@/components/files/bus';
 import { EmptySlip, Slip } from '@/components/files/slip';
-import type { FileView } from '@/components/files/bus';
 import { AskFor } from '@/components/money/entry-tools';
 import { MoneyTabs } from '@/components/money/tabs';
 import { Tray } from '@/components/money/tray';
@@ -13,14 +13,13 @@ import { dayLabel, todayIn } from '@/lib/dates';
 import { rupees } from '@/lib/money';
 import { plural, sentence } from '@/lib/words';
 import { can } from '@/server/actor';
-import { listFiles, type FileInfo } from '@/server/files';
+import { listFiles } from '@/server/files';
 import { listEntries, type EntryWithFiles } from '@/server/money';
 import { withUser } from '@/server/session';
 import { actorOf } from '@/server/users';
 
 export const metadata: Metadata = { title: 'Receipts' };
 
-const view = (f: FileInfo): FileView => ({ id: f.id, title: f.title, mime: f.mime, variants: f.variants, detail: f.detail, source_url: f.source_url, is_copy: f.is_copy });
 const open = (v: string) => v === 'no' || v === 'part';
 
 /** What is missing, in words, when nobody wrote it down. */
@@ -38,7 +37,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const people = new Map<string, EntryWithFiles[]>();
   for (const e of missing.rows) people.set(e.proof_from ?? '', [...(people.get(e.proof_from ?? '') ?? []), e]);
   const groups = [...people].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
-  const all = kept.files.map(view);
+  const all = kept.files.map(fileView);
   return (
     <Page
       before="Receipts" title={missing.total ? `${sentence(plural(missing.total, 'entry', 'entries'))} worth ${rupees(worth)} still ${missing.total === 1 ? 'needs' : 'need'} proof.` : kept.total ? 'Every entry has its proof.' : 'No receipts kept yet.'}
@@ -49,7 +48,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
         {loose.files.length > 0 && (
           <Part title={`${sentence(plural(loose.total, 'photo'))} to match`}>
             <Tray
-              files={loose.files.map(view)} mayRemove={can(actorOf(user), 'remove')}
+              files={loose.files.map(fileView)} mayRemove={can(actorOf(user), 'remove')}
               entries={missing.rows.map((e) => ({ id: e.id, what: e.what, amount: rupees(e.amount), date: e.on_date ? dayLabel(e.on_date, today) : 'Date not known', wants: open(e.bill_proof) ? 'bill' : 'payment' }))}
             />
           </Part>
@@ -57,9 +56,9 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
 
         {groups.length > 0 && (
           <Part title="Still missing">
-            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            <div className="-mb-4 gap-4 xl:columns-2">
               {groups.map(([name, list]) => (
-                <section key={name} className="board">
+                <section key={name} className="board mb-4 break-inside-avoid">
                   <header className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2">
                     <h3>{name ? `From ${name}` : 'Nobody named yet'}</h3>
                     {name && <AskFor name={name} text={`Please send these for the WebFarm accounts:\n${list.map((e, i) => `${i + 1}. ${wanted(e)}: ${e.what}, ${rupees(e.amount)}${e.on_date ? `, ${dayLabel(e.on_date, today)}` : ''}`).join('\n')}`} />}

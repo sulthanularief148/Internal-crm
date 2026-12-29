@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ArrowLeft, Globe, Mail, MapPin, NotebookPen, Phone, Plus, User } from 'lucide-react';
+import { ArrowLeft, Globe, Mail, NotebookPen, Phone, Plus, User } from 'lucide-react';
 import { RuleNote } from '@/components/forms/parts';
 import { History } from '@/components/history';
 import { LogButton } from '@/components/pipeline/lead-actions';
@@ -14,6 +14,7 @@ import { Empty, Page, Part } from '@/components/shell/page';
 import { TaskRow } from '@/components/tasks/task-row';
 import { agoLabel, dayLabel, todayIn } from '@/lib/dates';
 import { isOpenStage, phoneLinks, PROJECT_STATUS_LABEL, webLink } from '@/lib/sales';
+import { sentence } from '@/lib/words';
 import { historyOf } from '@/server/activity';
 import { can } from '@/server/actor';
 import { getLead, leadChoices } from '@/server/leads';
@@ -50,7 +51,7 @@ export default async function LeadPage({ params }: Props) {
       band={
         <>
           <p className="-mt-3 mb-5 text-on-ink-2">
-            {[place, lead.owner && `looked after by ${lead.owner}`, lead.last_touch ? `last contact ${dayLabel(lead.last_touch, today)}` : 'never contacted'].filter(Boolean).join('. ').replace(/\. l/g, ', l').replace(/\. n/g, ', n')}
+            {sentence([place, lead.owner && `looked after by ${lead.owner}`, lead.last_touch ? `last contact ${dayLabel(lead.last_touch, today)}` : 'never contacted'].filter(Boolean).join(', '))}
           </p>
           {!lead.deleted_at && <StageSteps id={lead.id} stage={lead.stage} />}
         </>
@@ -96,8 +97,7 @@ export default async function LeadPage({ params }: Props) {
               {phones.length ? phones.map((p) => <Fact key={p.tel} icon={<Phone />}><a href={p.tel} className="link num">{p.label}</a>{p.wa && <a href={p.wa} target="_blank" rel="noopener" className="link ml-4 text-sm">WhatsApp</a>}</Fact>) : lead.phone ? <Fact icon={<Phone />}>{lead.phone}</Fact> : null}
               {lead.email && <Fact icon={<Mail />}>{mailOk ? <a href={`mailto:${lead.email}`} className="link break-all">{lead.email}</a> : <span className="break-all">{lead.email}</span>}</Fact>}
               {lead.website && <Fact icon={<Globe />}>{web ? <a href={web} target="_blank" rel="noopener nofollow" className="link break-all">{lead.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a> : lead.website}</Fact>}
-              {place && <Fact icon={<MapPin />}>{place}</Fact>}
-              {!lead.contact_name && !lead.phone && !lead.email && !lead.website && !place && <li className="p-4 text-faint">No contact details yet.</li>}
+              {!lead.contact_name && !lead.phone && !lead.email && !lead.website && <li className="p-4 text-faint">No contact details yet.</li>}
             </ul>
             {lead.fit && (
               <p className="mt-4 flex items-center justify-between text-sm">

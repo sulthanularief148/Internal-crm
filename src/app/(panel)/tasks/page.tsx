@@ -5,7 +5,7 @@ import { NewTask, TaskBoard } from '@/components/tasks/task-board';
 import { ClearFilters, Filter, SearchBox } from '@/components/ui/filters';
 import { first, withQuery, type Query } from '@/lib/address';
 import { todayIn } from '@/lib/dates';
-import { andList, plural, sentence } from '@/lib/words';
+import { andList, count, plural, sentence } from '@/lib/words';
 import { can } from '@/server/actor';
 import { withUser } from '@/server/session';
 import { getTask, listTasks, taskChoices } from '@/server/tasks';
@@ -32,8 +32,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const late = open.filter((t) => t.status !== 'waiting' && t.due && t.due < today).length;
   const now = open.filter((t) => t.status !== 'waiting' && t.due === today).length;
   const waiting = open.filter((t) => t.status === 'waiting').length;
-  const parts = [late && `${plural(late, '', '').trim()} late`, now && `${plural(now, '', '').trim()} due today`, waiting && `${plural(waiting, '', '').trim()} waiting for someone else`].filter(Boolean) as string[];
-  const title = open.length ? `${sentence(plural(open.length, 'open task'))}${parts.length ? `: ${andList(parts)}` : ''}.` : list === 'ca' ? 'No open questions for the accountant.' : 'No open tasks.';
+  const parts = [now && `${count(now)} for today`, late && `${count(late)} late`, waiting && `${count(waiting)} waiting for someone else`].filter(Boolean) as string[];
+  const title = open.length ? `${sentence(list === 'ca' ? `${plural(open.length, 'question')} for the accountant` : plural(open.length, 'open task'))}${parts.length ? `: ${andList(parts)}` : ''}.` : list === 'ca' ? 'No open questions for the accountant.' : 'No open tasks.';
   const filtered = ['q', 'who', 'agent'].some((k) => first(q, k));
   // A link from the search can point at a task that this list would hide.
   const tasks = one && !one.deleted_at && !shown.some((t) => t.id === one.id) ? [one, ...shown] : shown;

@@ -62,6 +62,14 @@ export interface LeadFilter {
 
 const OPEN = `stage IN (${OPEN_STAGES.map((s) => `'${s}'`).join(', ')})`;
 
+/**
+ * The order to work in: today first, then the late ones, then each day that is coming, then those without a date.
+ * Inside each, a set time comes first, then companies that have answered, then the best fit.
+ */
+const WORK_ORDER = `CASE WHEN next_date = ? THEN 0 WHEN next_date < ? THEN 1 WHEN next_date > ? THEN 2 ELSE 3 END, IF(next_date > ?, next_date, NULL),
+  next_time IS NULL, next_time, FIELD(stage, 'Replied', 'Call booked', 'Proposal sent') DESC, fit DESC, next_date, company`;
+const workOrder = (): Param[] => Array<string>(4).fill(todayIn());
+
 function where(f: LeadFilter): { sql: string; params: Param[] } {
   const parts = ['deleted_at IS NULL'];
   const params: Param[] = [];
@@ -102,13 +110,11 @@ export async function listLeads(f: LeadFilter = {}): Promise<{ rows: LeadRow[]; 
   const w = where(f);
   const limit = Math.min(Math.max(1, f.limit ?? 50), 500);
   const offset = Math.max(0, f.offset ?? 0);
-  // Open companies first, the most overdue at the top, then the best fit.
   const [rows, count] = await Promise.all([
     query<LeadRow>(
       `SELECT ${ROW} FROM wf_leads WHERE ${w.sql}
-       ORDER BY ${OPEN} DESC, next_date IS NULL, next_date, next_time IS NULL, next_time, fit DESC, company
-       LIMIT ${limit} OFFSET ${offset}`,
-      w.params,
+       ORDER BY ${OPEN} DESC, ${WORK_ORDER} LIMIT ${limit} OFFSET ${offset}`,
+      [...w.params, ...workOrder()],
     ),
     query<{ n: number }>(`SELECT COUNT(*) n FROM wf_leads WHERE ${w.sql}`, w.params),
   ]);
@@ -311,8 +317,8 @@ export async function dueLeads(until: string, limit = 100): Promise<LeadRow[]> {
   if (!isDay(until)) throw new PanelError('That is not a day');
   return query<LeadRow>(
     `SELECT ${ROW} FROM wf_leads WHERE deleted_at IS NULL AND ${OPEN} AND next_date <= ?
-     ORDER BY next_date, next_time IS NULL, next_time, fit DESC LIMIT ${Math.min(limit, 500)}`,
-    [until],
+     ORDER BY ${WORK_ORDER} LIMIT ${Math.min(limit, 500)}`,
+    [until, ...workOrder()],
   );
 }
 

@@ -177,7 +177,7 @@ export const OPERATIONS: Operation[] = [
   // ── Sales pipeline ────────────────────────────────────────────
   {
     name: 'list_companies', title: 'List companies in the pipeline', reads: true,
-    description: 'Companies in the sales pipeline, the most overdue first.',
+    description: 'Companies in the sales pipeline, those due today first, then the late ones with the best chance.',
     input: {
       text: text('Words from the name, city, phone or notes'), stage: text(`One or more of ${STAGES.join(', ')}, separated by commas`), group: text(), owner: text(),
       due: pick(['late', 'today', 'week', 'none'], 'late, today (with late ones), week, or none for companies without a next step'), limit: whole('Up to 200, default 50'), offset: whole('Skip this many'),

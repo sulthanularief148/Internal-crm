@@ -3,6 +3,7 @@ import { Fields, PanelError } from '@/lib/fields';
 import { isDay, mondayOf, todayIn } from '@/lib/dates';
 import { accountsFor, ENTRY_KINDS, FEE_CATEGORY, LedgerError, PROOF_VALUES, type EntryKind } from '@/lib/ledger';
 import { CONTACT_RULES, PROJECT_STATUSES, STAGES, TASK_STATUSES } from '@/lib/sales';
+import { andList, plural } from '@/lib/words';
 import { must, record, type Actor } from './actor';
 import { assignments, newId, now, one, query, tx, type Db, type Param } from './db';
 import { attach, FILE_ROLES, saveFile, type FileRole } from './files';
@@ -26,6 +27,10 @@ export interface Bundle {
   weeks?: Row[];
 }
 type Row = Record<string, unknown>;
+
+const NAMES: Record<keyof Omit<Bundle, 'format'>, [string, string?]> = {
+  partners: ['partner'], projects: ['project'], files: ['receipt'], entries: ['money entry', 'money entries'], decisions: ['partner question'], leads: ['company', 'companies'], tasks: ['task'], weeks: ['week'],
+};
 
 export type ImportCounts = Record<string, { added: number; already: number }>;
 
@@ -276,8 +281,8 @@ export async function runImport(actor: Actor, bundle: Bundle): Promise<ImportCou
       tally('weeks', !hit);
     }
 
-    const added = Object.entries(counts).filter(([, c]) => c.added).map(([k, c]) => `${c.added} ${k}`);
-    if (added.length) await record(db, actor, { kind: 'imported', target_type: 'setup', target_id: 'import', summary: `Brought in ${added.join(', ')} from the old sheets` });
+    const added = Object.entries(counts).filter(([, c]) => c.added).map(([k, c]) => plural(c.added, ...NAMES[k as keyof typeof NAMES]));
+    if (added.length) await record(db, actor, { kind: 'imported', target_type: 'setup', target_id: 'import', summary: `Brought in ${andList(added)} from the old sheets` });
   });
   return counts;
 }

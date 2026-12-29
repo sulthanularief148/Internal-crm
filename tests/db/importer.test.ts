@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { historyOf } from '@/server/activity';
 import { closeImport, importState, openImport, rowCounts, runImport, type Bundle } from '@/server/importer';
 import { listEntries, moneySummary, updateEntry } from '@/server/money';
 import { listDecisions, listPartners } from '@/server/partners';
@@ -47,6 +48,9 @@ describe('bringing in the old sheets', () => {
     expect((await listTasks({ status: 'open' }))[0]).toMatchObject({ status: 'waiting', status_note: 'Waiting for Bilal', added_on: '2026-12-22' });
     expect((await listWeeks(2, '2026-12-29'))[0]).toMatchObject({ week: '2026-12-21', touches: 44 });
     expect(await rowCounts()).toEqual({ partners: 2, projects: 1, files: 1, entries: 4, decisions: 1, leads: 2, tasks: 1, weeks: 1 });
+    expect((await historyOf('setup', 'import'))[0].summary).toBe(
+      'Brought in two partners, one project, one receipt, four money entries, one partner question, two companies, one task and one week from the old sheets',
+    );
   });
 
   it('can be sent again without copying or undoing anything', async () => {
