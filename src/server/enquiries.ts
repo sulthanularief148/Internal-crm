@@ -3,9 +3,10 @@ import { randomInt } from 'node:crypto';
 import { Fields, PanelError } from '@/lib/fields';
 import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
 import { changed, must, record, type Actor } from './actor';
-import { assignments, exec, like, now, one, query, tx, type Param } from './db';
+import { assignments, exec, now, one, query, tx, type Param } from './db';
 import { attach, filesOf, saveFile, type AttachedFile, type Upload } from './files';
-import { createLead } from './leads';
+import { createLead, findTwin, getLead, linkEnquiry, logTouch, updateLead } from './leads';
+import { matching } from './matching';
 
 /** A message from the contact form on the website (the old "leads" table). */
 export interface Enquiry {
@@ -78,9 +79,10 @@ function where(f: EnquiryFilter): { sql: string; params: Param[] } {
       params.push(f[k]!);
     }
   }
-  for (const word of (f.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 5)) {
-    parts.push('(e.name LIKE ? OR e.company_name LIKE ? OR e.email LIKE ? OR e.phone LIKE ? OR e.service_required LIKE ? OR e.lead_id LIKE ?)');
-    params.push(...Array<string>(6).fill(like(word)));
+  const words = matching(f.q, ['e.name', 'e.company_name', 'e.email', 'e.phone', 'e.service_required', 'e.lead_id'], { phone: 'e.phone' });
+  if (words) {
+    parts.push(words.sql);
+    params.push(...words.params);
   }
   return { sql: parts.join(' AND '), params };
 }
@@ -207,28 +209,50 @@ export async function removeEnquiry(actor: Actor, id: number): Promise<void> {
   });
 }
 
-/** Puts an enquiry into the pipeline as a company, with what they wrote. */
-export async function enquiryToPipeline(actor: Actor, id: number): Promise<string> {
+/**
+ * Puts an enquiry into the pipeline as a company, with what they wrote. When
+ * we already know them, the enquiry joins that company instead of making a
+ * second one, and fills in the details that were still empty.
+ */
+export async function enquiryToPipeline(actor: Actor, id: number): Promise<{ id: string; known: boolean }> {
   const e = await getEnquiry(id);
   if (!e) throw new PanelError('That enquiry was not found', 404);
-  if (e.pipeline_id) return e.pipeline_id;
+  if (e.pipeline_id) return { id: e.pipeline_id, known: true };
+  const company = e.company_name || e.name;
   const phone = [e.country_code && e.phone && !e.phone.startsWith('+') ? e.country_code : null, e.phone].filter(Boolean).join(' ');
-  const input = new Fields({
-    company: e.company_name || e.name,
+  const details = {
     contact_name: e.name.slice(0, 160),
-    segment: 'Website enquiry',
     city: [e.city, e.country].filter(Boolean).join(', ').slice(0, 160),
     website: e.existing_website ?? '',
     email: e.email,
     phone: phone.slice(0, 160),
+  };
+  const wish = `${e.service_required}, budget ${e.budget}`;
+  const done = () => exec(`UPDATE leads SET status = 'Contacted' WHERE id = ? AND status = 'New'`, [id]).catch(() => undefined);
+
+  const twin = await findTwin({ company, ...details });
+  if (twin) {
+    const lead = (await getLead(twin.id))!;
+    const empty = Object.entries(details).filter(([k, v]) => v && !lead[k as keyof typeof details]);
+    if (empty.length) await updateLead(actor, twin.id, new Fields(Object.fromEntries(empty), { partial: true }));
+    await logTouch(actor, twin.id, new Fields({ kind: 'note', note: `Enquiry from the website: ${wish}.\n${e.description}`.slice(0, 5000) }));
+    await linkEnquiry(twin.id, id);
+    await done();
+    return { id: twin.id, known: true };
+  }
+
+  const input = new Fields({
+    company,
+    ...details,
+    segment: 'Website enquiry',
     noticed: e.description.slice(0, 5000),
-    offer: `${e.service_required}, budget ${e.budget}`,
+    offer: wish,
     stage: 'Warm',
     fit: '4',
   });
   const lead = await createLead(actor, input, { enquiry_id: id });
-  await exec(`UPDATE leads SET status = 'Contacted' WHERE id = ? AND status = 'New'`, [id]).catch(() => undefined);
-  return lead;
+  await done();
+  return { id: lead, known: false };
 }
 
 const LETTERS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';

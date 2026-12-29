@@ -1,12 +1,14 @@
 import 'server-only';
 import { Fields, PanelError } from '@/lib/fields';
 import { addDays, dayLabel, isDay, timeLabel, todayIn } from '@/lib/dates';
+import { phoneTail, siteName } from '@/lib/lookup';
 import {
   CONTACT_RULES, OPEN_STAGES, RESULT_LABEL, RULE_LABEL, STAGES, TOUCH_KINDS, TOUCH_LABEL, TOUCH_RESULTS,
   type ContactRule, type Stage, type TouchKind, type TouchResult,
 } from '@/lib/sales';
 import { changed, listWords, must, record, type Actor } from './actor';
 import { assignments, exec, like, newId, now, one, query, tx, type Param } from './db';
+import { digitsOf, matching } from './matching';
 
 export interface Lead {
   id: string;
@@ -99,9 +101,10 @@ function where(f: LeadFilter): { sql: string; params: Param[] } {
   } else if (f.due === 'none') {
     parts.push(`${OPEN} AND next_date IS NULL`);
   }
-  for (const word of (f.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 5)) {
-    parts.push('(company LIKE ? OR city LIKE ? OR segment LIKE ? OR contact_name LIKE ? OR phone LIKE ? OR email LIKE ? OR notes LIKE ?)');
-    params.push(...Array<string>(7).fill(like(word)));
+  const words = matching(f.q, ['company', 'city', 'segment', 'contact_name', 'phone', 'email', 'website', 'noticed', 'notes'], { phone: 'phone', website: 'website' });
+  if (words) {
+    parts.push(words.sql);
+    params.push(...words.params);
   }
   return { sql: parts.join(' AND '), params };
 }
@@ -162,9 +165,47 @@ function readLead(f: Fields) {
   };
 }
 
+export interface Twin {
+  id: string;
+  company: string;
+  same: 'name' | 'phone number' | 'email address' | 'website';
+}
+
+/** A company that is already in the pipeline with this name, phone number, email address or website. */
+export async function findTwin(v: { company?: string | null; phone?: string | null; email?: string | null; website?: string | null }): Promise<Twin | null> {
+  type Row = Pick<Lead, 'id' | 'company' | 'phone' | 'email' | 'website'>;
+  const tailsOf = (phone?: string | null) => (phone ?? '').split(/[/,;]/).map(phoneTail).filter((t) => t !== null);
+  const mailsOf = (email?: string | null) => (email ?? '').toLowerCase().split(/[\s/,;]+/).filter((m) => m.includes('@'));
+  const name = (v.company ?? '').trim().toLowerCase();
+  const site = siteName(v.website ?? '');
+
+  // The database finds the likely ones, and the test beside it makes sure.
+  const ways: { same: Twin['same']; sql: string; param: string; sure: (r: Row) => boolean }[] = [
+    ...(name ? [{ same: 'name' as const, sql: 'company = ?', param: name, sure: (r: Row) => r.company.toLowerCase() === name }] : []),
+    ...tailsOf(v.phone).map((t) => ({ same: 'phone number' as const, sql: `${digitsOf('phone')} LIKE ?`, param: like(t), sure: (r: Row) => tailsOf(r.phone).includes(t) })),
+    ...mailsOf(v.email).map((m) => ({ same: 'email address' as const, sql: 'email LIKE ?', param: like(m), sure: (r: Row) => mailsOf(r.email).includes(m) })),
+    ...(site ? [{ same: 'website' as const, sql: 'website LIKE ?', param: like(site), sure: (r: Row) => siteName(r.website ?? '') === site }] : []),
+  ];
+  if (!ways.length) return null;
+  const rows = await query<Row>(
+    `SELECT id, company, phone, email, website FROM wf_leads WHERE deleted_at IS NULL AND (${ways.map((w) => w.sql).join(' OR ')}) ORDER BY created_at, id LIMIT 50`,
+    ways.map((w) => w.param),
+  );
+  for (const w of ways) {
+    const hit = rows.find(w.sure);
+    if (hit) return { id: hit.id, company: hit.company, same: w.same };
+  }
+  return null;
+}
+
 export async function createLead(actor: Actor, input: Fields, extra: { enquiry_id?: number } = {}): Promise<string> {
   const v = readLead(input);
   input.done();
+  const twin = await findTwin({ company: v.company });
+  if (twin) {
+    const message = `${twin.company} is already in the pipeline`;
+    throw new PanelError(message, 409, { company: message });
+  }
   const id = newId('lead');
   const at = now();
   await tx(async (db) => {

@@ -178,6 +178,18 @@ describe('what Claude can do', async () => {
     expect((await call('find', { text: 'coral' })).out[0]).toMatchObject({ type: 'company', title: 'Coral Bay Foods' });
   });
 
+  it('never adds a company twice, also not under another name', async () => {
+    await call('add_company', { company: 'Coral Garden Hotel', phone: '+91 00000 77889', website: 'https://coralgarden.example' });
+    const phone = await call('add_company', { company: 'CG Stays', phone: '0000077889' });
+    expect(phone.bad).toBe(true);
+    expect(phone.text).toMatch(/^Coral Garden Hotel has the same phone number \(lead_\w+\)\. Use update_company, or send another: true if this really is another company$/);
+    expect((await call('add_company', { company: 'CG Stays', website: 'www.coralgarden.example/rooms' })).text).toContain('has the same website');
+    expect((await call('add_company', { company: 'CG Stays', phone: '0000077889', another: true })).out.saved).toBe(true);
+    expect((await call('add_company', { company: 'coral garden hotel', another: true })).text).toContain('already in the pipeline');
+    expect((await call('get_company', { company: '+91 00000 77889' })).text).toContain('More than one company matches');
+    expect((await call('get_company', { company: 'coralgarden.example' })).out.company).toBe('Coral Garden Hotel');
+  });
+
   it('writes money down once, even when the same thing is said twice', async () => {
     const seal = { kind: 'cost', what: 'Company seal', amount: 500, from: 'Asha', category: 'Office', on_date: '2026-12-29' };
     const a = await call('add_money', seal);
@@ -185,6 +197,7 @@ describe('what Claude can do', async () => {
     const b = await call('add_money', seal);
     expect(b.out.no).toBe(a.out.entry.no);
     expect(b.out.note).toContain('already saved');
+    expect((await call('find', { text: '₹500' })).out).toMatchObject([{ type: 'entry', title: 'Company seal' }]);
     expect((await call('money_summary')).out).toMatchObject({ spent: 500, partners: expect.arrayContaining([expect.objectContaining({ name: 'Asha', webfarm_owes: 500 })]) });
   });
 

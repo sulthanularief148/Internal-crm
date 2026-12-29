@@ -4,7 +4,8 @@ import {
   blogStats, discardDraft, getDraft, getPost, insertDraft, listDrafts, listPosts, parseSections, publishDraft, publishPost, saveDraft, unpublishPost, updatePost,
 } from '@/server/blogs';
 import { addEnquiryNote, enquiryToPipeline, getEnquiry, insertEnquiry, listEnquiries, readNotes, removeEnquiry, updateEnquiry } from '@/server/enquiries';
-import { getLead } from '@/server/leads';
+import { historyOf } from '@/server/activity';
+import { createLead, getLead } from '@/server/leads';
 import { search } from '@/server/search';
 import { insertSubscriber, listSubscribers, removeSubscriber, subscriberCounts, verifySubscriber } from '@/server/subscribers';
 import { claude, f, freshDatabase, owner, partner, PDF } from './setup';
@@ -49,16 +50,29 @@ describe('enquiries from the website', () => {
   });
 
   it('turns an enquiry into a company in the pipeline, once', async () => {
-    const lead = await enquiryToPipeline(owner, id);
-    expect(await enquiryToPipeline(owner, id)).toBe(lead);
+    const { id: lead, known } = await enquiryToPipeline(owner, id);
+    expect(known).toBe(false);
+    expect(await enquiryToPipeline(owner, id)).toEqual({ id: lead, known: true });
     expect(await getLead(lead)).toMatchObject({ company: 'Farah Cakes', contact_name: 'Farah', stage: 'Warm', enquiry_id: id, noticed: 'I need a shop.' });
     expect((await listEnquiries()).rows[0].pipeline_id).toBe(lead);
   });
 
   it('is found by search, together with the company', async () => {
-    const hits = await search('farah');
-    expect(hits.map((h) => h.type).sort()).toEqual(['enquiry', 'lead']);
+    for (const text of ['farah', '+919876543210']) expect((await search(text)).map((h) => h.type).sort()).toEqual(['enquiry', 'lead']);
+    expect((await listEnquiries({ q: '098765 43210' })).total).toBe(1);
     expect(await search('x')).toEqual([]);
+  });
+
+  it('joins an enquiry to a company we already know', async () => {
+    const known = await createLead(owner, f({ company: 'Ivory Interiors', phone: '+91 00000 11122', stage: 'Contacted' }));
+    const { id: second } = await insertEnquiry({ name: 'Imran', email: 'imran@example.com', phone: '0000011122', company_name: 'Ivory Interior Works', service_required: 'Website', description: 'We need a new site.', budget: 'Not sure' }, []);
+    expect(await enquiryToPipeline(partner, second)).toEqual({ id: known, known: true });
+    // What we knew stays, and what was empty is filled in from the enquiry.
+    expect(await getLead(known)).toMatchObject({ company: 'Ivory Interiors', stage: 'Contacted', enquiry_id: second, phone: '+91 00000 11122', contact_name: 'Imran', email: 'imran@example.com', website: null });
+    const note = (await historyOf('lead', known)).find((h) => h.kind === 'note')!;
+    expect(note.actor).toBe('Bilal');
+    expect(note.detail).toContain('We need a new site.');
+    expect((await listEnquiries({ q: 'imran' })).rows[0].pipeline_id).toBe(known);
   });
 
   it('removes a person for good, with their files', async () => {

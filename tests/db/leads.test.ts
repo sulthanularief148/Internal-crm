@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, todayIn } from '@/lib/dates';
 import { historyOf } from '@/server/activity';
-import { createLead, dueLeads, getLead, listLeads, logTouch, removeLead, restoreLead, updateLead } from '@/server/leads';
+import { createLead, dueLeads, findTwin, getLead, listLeads, logTouch, removeLead, restoreLead, updateLead } from '@/server/leads';
+import { search } from '@/server/search';
 import { listWeeks, saveWeek } from '@/server/weeks';
 import { claude, f, freshDatabase, owner, partner } from './setup';
 
@@ -63,6 +64,27 @@ describe('pipeline', () => {
     expect((await listLeads({ stage: 'Lost' })).total).toBe(1);
   });
 
+  it('finds a company by a number from a missed call, or a link from the browser', async () => {
+    await createLead(owner, f({ company: 'Number Nest', phone: '044 0000 1122 / +91 00000 55667', website: 'https://numbernest.example' }));
+    const by = async (q: string) => (await listLeads({ q })).rows.map((r) => r.company);
+    for (const q of ['+910000055667', '0000055667', '000000-55667', '04400001122', 'www.numbernest.example/contact', 'numbernest']) expect([q, await by(q)]).toEqual([q, ['Number Nest']]);
+    // Two numbers side by side never read as one.
+    expect(await by('1122 9100')).toEqual([]);
+    expect(await by('11229100')).toEqual([]);
+    for (const q of ['+91 00000 55667', 'https://www.numbernest.example/about']) expect((await search(q)).map((h) => h.title)).toEqual(['Number Nest']);
+  });
+
+  it('does not take the same company twice', async () => {
+    await expect(createLead(owner, f({ company: ' blue kite TRAVELS ' }))).rejects.toMatchObject({ message: 'Blue Kite Travels is already in the pipeline', status: 409, fields: { company: 'Blue Kite Travels is already in the pipeline' } });
+    expect(await findTwin({ company: 'Somebody else', phone: '+91 98765 43210' })).toMatchObject({ company: 'Blue Kite Travels', same: 'phone number' });
+    expect(await findTwin({ company: 'Somebody else', phone: '00000 22222; 044-00001122' })).toMatchObject({ company: 'Number Nest', same: 'phone number' });
+    expect(await findTwin({ website: 'numbernest.example/home' })).toMatchObject({ company: 'Number Nest', same: 'website' });
+    await updateLead(owner, id, f({ email: 'Hello@bluekite.example / kite@mail.example' }, true));
+    expect(await findTwin({ email: 'hello@BLUEKITE.example' })).toMatchObject({ company: 'Blue Kite Travels', same: 'email address' });
+    expect(await findTwin({ website: 'nest.example', phone: '1122', email: 'lo@bluekite.example' })).toBeNull();
+    expect(await findTwin({})).toBeNull();
+  });
+
   it('lists what is due, but not finished companies', async () => {
     await createLead(owner, f({ company: 'Late Lamps', next_date: addDays(todayIn(), -2) }));
     await createLead(owner, f({ company: 'Done Doors', stage: 'Won', next_date: addDays(todayIn(), -2) }));
@@ -88,6 +110,7 @@ describe('pipeline', () => {
     await expect(removeLead(claude, id)).rejects.toThrow('Only the owner');
     await removeLead(owner, id);
     expect((await listLeads({ q: 'kite' })).total).toBe(0);
+    expect(await findTwin({ company: 'Blue Kite Travels', phone: '98765 43210' })).toBeNull();
     await restoreLead(owner, id);
     expect((await listLeads({ q: 'kite' })).total).toBe(1);
   });

@@ -6,11 +6,12 @@ import { toPaise } from '@/lib/money';
 import { CONTACT_RULES, PROJECT_STATUSES, STAGES, TASK_STATUSES, TOUCH_KINDS, TOUCH_RESULTS } from '@/lib/sales';
 import { historyOf, listActivity } from './activity';
 import type { Actor } from './actor';
-import { like, now, one, query } from './db';
+import { now, one, query } from './db';
 import { addEnquiryNote, enquiryToPipeline, getEnquiry, listEnquiries, readNotes, updateEnquiry } from './enquiries';
 import { closeImport, importState, rowCounts } from './importer';
-import { createLead, getLead, listLeads, logTouch, updateLead, type LeadRow } from './leads';
+import { createLead, findTwin, getLead, listLeads, logTouch, updateLead, type LeadRow } from './leads';
 import { makeLink } from './links';
+import { matching } from './matching';
 import { createEntry, getEntry, listEntries, moneyChoices, moneySummary, updateEntry, type EntryWithFiles } from './money';
 import { castVote, createDecision, listDecisions, listPartners, tally, type Partner } from './partners';
 import { createProject, getProject, listProjects, updateProject, type ProjectWithMoney } from './projects';
@@ -57,16 +58,13 @@ function tidy<T extends object>(o: T): Partial<T> {
 }
 
 /** Finds one row by id or by words from its name, and asks back when unsure. */
-async function find(kind: string, table: string, columns: string[], label: string, given: unknown): Promise<string> {
+async function find(kind: string, table: string, columns: string[], label: string, given: unknown, also?: Parameters<typeof matching>[2]): Promise<string> {
   const t = String(given ?? '').trim();
   if (!t) throw new PanelError(`Say which ${kind}`);
   const byId = await one<{ id: string }>(`SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`, [t]);
   if (byId) return byId.id;
-  const words = t.split(/\s+/).slice(0, 6);
-  const rows = await query<{ id: string; name: string; also: string | null }>(
-    `SELECT id, ${columns[0]} name, ${label} also FROM ${table} WHERE deleted_at IS NULL AND ${words.map(() => `(${columns.map((c) => `${c} LIKE ?`).join(' OR ')})`).join(' AND ')} LIMIT 9`,
-    words.flatMap((w) => columns.map(() => like(w))),
-  );
+  const words = matching(t, columns, also)!;
+  const rows = await query<{ id: string; name: string; also: string | null }>(`SELECT id, ${columns[0]} name, ${label} also FROM ${table} WHERE deleted_at IS NULL AND ${words.sql} LIMIT 9`, words.params);
   const same = rows.filter((x) => x.name.toLowerCase() === t.toLowerCase());
   if (rows.length === 1) return rows[0].id;
   if (same.length === 1) return same[0].id;
@@ -74,7 +72,7 @@ async function find(kind: string, table: string, columns: string[], label: strin
   throw new PanelError(`More than one ${kind} matches "${t}". Use the id: ${rows.slice(0, 8).map((x) => `${x.name.slice(0, 80)}${x.also ? `, ${x.also}` : ''} (${x.id})`).join('; ')}`, 409);
 }
 
-const findCompany = (v: unknown) => find('company', 'wf_leads', ['company', 'contact_name'], 'city', v);
+const findCompany = (v: unknown) => find('company', 'wf_leads', ['company', 'contact_name'], 'city', v, { phone: 'phone', website: 'website' });
 const findProject = (v: unknown) => find('project', 'wf_projects', ['name', 'client'], 'client', v);
 const findTask = (v: unknown) => find('task', 'wf_tasks', ['title'], 'status', v);
 
@@ -171,7 +169,7 @@ export const OPERATIONS: Operation[] = [
     },
   },
   {
-    name: 'find', title: 'Search everything', reads: true, input: { text: text('Words to look for') }, required: ['text'],
+    name: 'find', title: 'Search everything', reads: true, input: { text: text('Words to look for, a phone number, a web address or an amount') }, required: ['text'],
     description: 'Searches companies, money entries, projects, tasks, enquiries, articles and subscribers at once.',
     run: async (_a, i, base) => (await search(str(i.text) ?? '', 10)).map((h) => ({ type: h.type === 'lead' ? 'company' : h.type, id: h.id, title: h.title, detail: h.detail, page: base + h.href })),
   },
@@ -181,7 +179,7 @@ export const OPERATIONS: Operation[] = [
     name: 'list_companies', title: 'List companies in the pipeline', reads: true,
     description: 'Companies in the sales pipeline, those due today first, then the late ones with the best chance.',
     input: {
-      text: text('Words from the name, city, phone or notes'), stage: text(`One or more of ${STAGES.join(', ')}, separated by commas`), group: text(), owner: text(),
+      text: text('Words from the name, city, website or notes, or a phone number'), stage: text(`One or more of ${STAGES.join(', ')}, separated by commas`), group: text(), owner: text(),
       due: pick(['late', 'today', 'week', 'none'], 'late, today (with late ones), week, or none for companies without a next step'), limit: whole('Up to 200, default 50'), offset: whole('Skip this many'),
     },
     run: async (_a, i) => {
@@ -190,7 +188,7 @@ export const OPERATIONS: Operation[] = [
     },
   },
   {
-    name: 'get_company', title: 'Open one company', reads: true, input: { company: text('Name, contact person or id') }, required: ['company'],
+    name: 'get_company', title: 'Open one company', reads: true, input: { company: text('Name, contact person, phone number or id') }, required: ['company'],
     description: 'Everything about one company: details, notes, next step, tasks and its history.',
     run: async (_a, i, base) => {
       const id = await findCompany(i.company);
@@ -203,17 +201,19 @@ export const OPERATIONS: Operation[] = [
     },
   },
   {
-    name: 'add_company', title: 'Add a company', reads: false, required: ['company'], input: { ...COMPANY, stage: pick(STAGES, 'New unless told otherwise') },
-    description: 'Adds a company to the sales pipeline. Search first, so that nobody is added twice.',
+    name: 'add_company', title: 'Add a company', reads: false, required: ['company'],
+    input: { ...COMPANY, stage: pick(STAGES, 'New unless told otherwise'), another: { type: 'boolean', description: 'True only when it really is another company that shares a phone number, email address or website with one that is already here' } },
+    description: 'Adds a company to the sales pipeline. One that is already here under this name, phone number, email address or website is refused, so that nobody is added twice.',
     run: async (a, i, base) => {
-      const same = await one<{ id: string }>('SELECT id FROM wf_leads WHERE company = ? AND deleted_at IS NULL', [str(i.company)?.trim() ?? '']);
-      if (same) throw new PanelError(`${i.company} is already in the pipeline (${same.id}). Use update_company`, 409);
-      const id = await createLead(a, fields(i, []));
+      const twin = await findTwin({ company: str(i.company), phone: str(i.phone), email: str(i.email), website: str(i.website) });
+      if (twin?.same === 'name') throw new PanelError(`${twin.company} is already in the pipeline (${twin.id}). Use update_company`, 409);
+      if (twin && i.another !== true) throw new PanelError(`${twin.company} has the same ${twin.same} (${twin.id}). Use update_company, or send another: true if this really is another company`, 409);
+      const id = await createLead(a, fields(i, ['another']));
       return { saved: true, id, page: `${base}/pipeline/${id}` };
     },
   },
   {
-    name: 'update_company', title: 'Change a company', reads: false, required: ['company'], input: { ...COMPANY, company: text('Which company: name, contact person or id'), new_name: text('Only to rename it'), stage: pick(STAGES) },
+    name: 'update_company', title: 'Change a company', reads: false, required: ['company'], input: { ...COMPANY, company: text('Which company: name, contact person, phone number or id'), new_name: text('Only to rename it'), stage: pick(STAGES) },
     description: 'Changes details, stage or next step of a company. Send only what changes. An empty text clears a field. To record a call or message use log_contact.',
     run: async (a, i) => {
       const id = await findCompany(i.company);
@@ -225,7 +225,7 @@ export const OPERATIONS: Operation[] = [
     name: 'log_contact', title: 'Log a call, message or meeting', reads: false, required: ['company', 'kind'],
     description: 'Records a call, WhatsApp, email, meeting or note with a company, and sets what happens next in the same step. The stage moves by itself: a first contact to Contacted, an answer to Replied. This also feeds the weekly numbers.',
     input: {
-      company: text('Name, contact person or id'), kind: pick(TOUCH_KINDS), result: pick(TOUCH_RESULTS, 'no_answer, sent, talked, replied, not_interested'), note: text('What was said'),
+      company: text('Name, contact person, phone number or id'), kind: pick(TOUCH_KINDS), result: pick(TOUCH_RESULTS, 'no_answer, sent, talked, replied, not_interested'), note: text('What was said'),
       on_date: day('Day it happened, today when left out'), stage: pick(STAGES, 'Only to set another stage than the usual one'), next_step: text('What to do next. Empty text clears it'), next_date: day('When'), next_time: text('Time as HH:MM, 24 hours'),
     },
     run: async (a, i) => {
@@ -433,10 +433,10 @@ export const OPERATIONS: Operation[] = [
   },
   {
     name: 'enquiry_to_pipeline', title: 'Move an enquiry to the pipeline', reads: false, required: ['id'], input: { id: whole('Enquiry id') },
-    description: 'Adds the company behind an enquiry to the sales pipeline, with the contact details filled in.',
+    description: 'Adds the company behind an enquiry to the sales pipeline, with the contact details filled in. When the company is already there, the enquiry is noted with it.',
     run: async (a, i, base) => {
-      const id = await enquiryToPipeline(a, num(i.id) ?? 0);
-      return { saved: true, id, page: `${base}/pipeline/${id}` };
+      const { id, known } = await enquiryToPipeline(a, num(i.id) ?? 0);
+      return { saved: true, id, page: `${base}/pipeline/${id}`, ...(known ? { note: 'This company was already in the pipeline. The enquiry is noted there.' } : {}) };
     },
   },
   {

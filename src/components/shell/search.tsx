@@ -93,7 +93,7 @@ export function Search() {
           <div className="flex items-center gap-3 border-b border-line px-4">
             <SearchIcon className="h-5 w-5 flex-none text-faint" />
             <input
-              autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Company, bill, task, person" aria-label="Search everything"
+              autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Company, phone number, bill, task" aria-label="Search everything"
               className="h-14 w-full bg-transparent text-base text-text outline-none placeholder:text-faint" role="combobox" aria-expanded={shown.length > 0} aria-controls="hits"
               aria-activedescendant={shown[at] ? `hit-${at}` : undefined}
               onKeyDown={(e) => {
@@ -124,7 +124,7 @@ export function Search() {
           </ul>
           {!shown.length && (
             <p className="px-4 pb-5 pt-2 text-sm text-faint" role="status">
-              {q.trim().length < 2 ? 'Type two letters or more.' : state === 'failed' ? 'No connection. Try again in a moment.' : state === 'done' ? `Nothing matches "${q.trim()}".` : 'Looking.'}
+              {q.trim().length < 2 ? 'Type two letters or more. After a missed call, paste the number to see who it was.' : state === 'failed' ? 'No connection. Try again in a moment.' : state === 'done' ? `Nothing matches "${q.trim()}".` : 'Looking.'}
             </p>
           )}
         </>

@@ -4,6 +4,7 @@ import { addDays, todayIn } from '@/lib/dates';
 import { TASK_STATUSES, TASK_STATUS_LABEL, type TaskStatus } from '@/lib/sales';
 import { changed, listWords, must, record, type Actor } from './actor';
 import { assignments, like, newId, now, one, query, tx, type Param } from './db';
+import { matching } from './matching';
 
 /** "team" is the task board, "ca" the questions for the chartered accountant. */
 export const TASK_LISTS = ['team', 'ca'] as const;
@@ -70,9 +71,8 @@ export async function listTasks(f: TaskFilter = {}): Promise<Task[]> {
   if (f.due === 'today') add(`${OPEN} AND t.due <= ?`, todayIn());
   if (f.due === 'late') add(`${OPEN} AND t.due < ?`, todayIn());
   if (f.due === 'week') add(`${OPEN} AND t.due <= ?`, addDays(todayIn(), 7));
-  for (const word of (f.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 5)) {
-    add('(t.title LIKE ? OR t.agent LIKE ? OR t.who LIKE ? OR t.result LIKE ? OR t.status_note LIKE ?)', ...Array<string>(5).fill(like(word)));
-  }
+  const words = matching(f.q, ['t.title', 't.agent', 't.who', 't.result', 't.status_note']);
+  if (words) add(words.sql, ...words.params);
   const limit = Math.min(Math.max(1, f.limit ?? 200), 500);
   // Finished tasks show the newest first, open ones the most urgent first.
   return query<Task>(

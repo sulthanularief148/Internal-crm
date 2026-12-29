@@ -7,7 +7,8 @@ import {
 } from '@/lib/ledger';
 import { rupees } from '@/lib/money';
 import { changed, listWords, must, record, type Actor } from './actor';
-import { assignments, isDuplicate, like, newId, now, one, query, tx, type Db, type Param } from './db';
+import { assignments, isDuplicate, newId, now, one, query, tx, type Db, type Param } from './db';
+import { matching } from './matching';
 import { attach, filesOf, saveFile, type AttachedFile, type FileRole, type Upload } from './files';
 import { listPartners, type Partner } from './partners';
 
@@ -100,11 +101,10 @@ function where(f: EntryFilter): { sql: string; params: Param[] } {
   if (f.proof === 'missing') parts.push(`(bill_proof IN ('no', 'na') AND pay_proof IN ('no', 'na') AND (bill_proof = 'no' OR pay_proof = 'no'))`);
   if (f.proof === 'needed') parts.push(`(bill_proof IN ('no', 'part') OR pay_proof IN ('no', 'part'))`);
   if (f.proof === 'complete') parts.push(`bill_proof IN ('yes', 'na') AND pay_proof IN ('yes', 'na')`);
-  for (const word of (f.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 5)) {
-    const digits = word.replace(/[₹,]/g, '');
-    parts.push(`(what LIKE ? OR supplier LIKE ? OR ref LIKE ? OR category LIKE ? OR note LIKE ?${/^\d+(\.\d+)?$/.test(digits) ? ' OR amount = ?' : ''})`);
-    params.push(...Array<string>(5).fill(like(word)));
-    if (/^\d+(\.\d+)?$/.test(digits)) params.push(Math.round(Number(digits) * 100));
+  const words = matching(f.q, ['what', 'supplier', 'ref', 'category', 'note'], { amount: 'amount' });
+  if (words) {
+    parts.push(words.sql);
+    params.push(...words.params);
   }
   return { sql: parts.join(' AND '), params };
 }

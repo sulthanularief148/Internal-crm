@@ -119,7 +119,7 @@ for (const [segment, names] of Object.entries(groups)) {
     n += 1;
     const contacted = n % 5 === 0 || n % 5 === 2;
     const base = {
-      ref: `l${n}`, company, segment, city: cities[n % cities.length], website: n % 4 === 0 ? null : `https://www.example.com/${company.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+      ref: `l${n}`, company, segment, city: cities[n % cities.length], website: n % 4 === 0 ? null : `https://${company.toLowerCase().replace(/[^a-z]+/g, '-')}.example`,
       email: n % 3 === 0 ? null : `hello${n}@example.com`, phone: n % 6 === 0 ? null : `+91 90000 000${String(n).padStart(2, '0')}`, noticed: noticed[n % noticed.length], offer: offers[n % offers.length],
       fit: 2 + (n % 4), stage: contacted ? 'Contacted' : 'New', owner: partners[n % 3].name, last_touch: contacted ? day(-(4 + (n % 17))) : null, first_sent: contacted ? day(-(6 + (n % 17))) : null,
       next_step: contacted ? 'Call to ask if they saw our message' : n % 4 === 1 ? 'First call' : null, next_date: contacted ? day(((n * 3) % 11) - 2) : n % 4 === 1 ? day(1 + (n % 9)) : null,
