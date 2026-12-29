@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Viewer } from '@/components/files/viewer';
+import { FreshOnReturn } from '@/components/shell/fresh';
 import { PhoneApp } from '@/components/shell/phone-app';
 import { QuickAdd } from '@/components/shell/quick-add';
 import { Search } from '@/components/shell/search';
@@ -29,6 +30,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       <Toaster />
       <Tips />
       <PhoneApp />
+      <FreshOnReturn />
     </>
   );
 }

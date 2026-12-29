@@ -7,6 +7,7 @@ import { ContactList } from '@/components/pipeline/contact-list';
 import { Field } from '@/components/pipeline/field';
 import { WhoAmI } from '@/components/settings/tools';
 import { AddButton } from '@/components/shell/add-button';
+import { FreshEvery } from '@/components/shell/fresh';
 import { Empty, Page, Part } from '@/components/shell/page';
 import { TaskRow } from '@/components/tasks/task-row';
 import { Due } from '@/components/ui/due';
@@ -145,6 +146,7 @@ function FirstDay({ day }: { day: string }) {
         <Link href="/settings#claude" className="btn">Connect Claude</Link>
       </div>
       <p className="mt-6 max-w-[60ch]">If your records are being moved from the sheet, they appear here on their own when that is done.</p>
+      <FreshEvery seconds={8} />
     </Page>
   );
 }

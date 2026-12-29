@@ -26,7 +26,7 @@ It is an internal tool. There is no signup and no public page, and `robots.ts` k
 | **Enquiries**, **Subscribers**, **Blog** | What the public website sends in, and what goes out on it |
 | **History** and **Settings** | Who changed what, logins, the Claude connection, targets, downloads and a full copy |
 
-It is made for a phone first. Bills are photographed, shrunk on the phone and attached in one step, and Android's share sheet can send a payment screenshot straight to its entry.
+It is made for a phone first. Bills are photographed, shrunk on the phone and attached in one step, and Android's share sheet can send a payment screenshot straight to its entry. A panel that is left open brings itself up to date when someone comes back to it, so what Claude changed from a chat is there.
 
 ## How it is built
 
