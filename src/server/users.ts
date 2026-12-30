@@ -145,19 +145,16 @@ export function partnersWithoutLogin(): Promise<{ id: string; name: string }[]> 
   return query('SELECT id, name FROM wf_partners p WHERE active = 1 AND NOT EXISTS (SELECT 1 FROM wf_users u WHERE u.partner_id = p.id) ORDER BY sort, name');
 }
 
-/** Makes a login for a partner and returns the secret part of the invite link. */
+/**
+ * Makes a login for a partner and returns the secret part of the invite link.
+ * Only partners get one, and it lets them see everything and change nothing.
+ */
 export async function inviteUser(actor: Actor, input: Fields): Promise<{ id: string; token: string }> {
   must(actor, 'logins');
   const email = input.email('email', { label: 'Email', required: true })?.toLowerCase();
-  const partner = input.text('partner_id', { label: 'Partner', max: 24 });
-  const role = input.choice('role', ['owner', 'partner'] as const, { label: 'Kind of login' }) ?? 'partner';
-  let name = input.text('name', { label: 'Name', max: 120 });
-  if (partner) {
-    const p = await one<{ name: string }>('SELECT name FROM wf_partners WHERE id = ?', [partner]);
-    if (!p) input.fail('partner_id', 'Choose one of the partners');
-    name ??= p?.name;
-  }
-  if (!name) input.fail('name', 'Name is needed');
+  const partner = input.text('partner_id', { label: 'Partner', required: true, max: 24 });
+  const name = partner && (await one<{ name: string }>('SELECT name FROM wf_partners WHERE id = ?', [partner]))?.name;
+  if (partner && !name) input.fail('partner_id', 'Choose one of the partners');
   input.done();
   if (await byEmail(email!)) throw new PanelError('There is already a login with that email', 400, { email: 'Already has a login' });
   const id = newId('user');
@@ -165,7 +162,7 @@ export async function inviteUser(actor: Actor, input: Fields): Promise<{ id: str
   await tx(async (db) => {
     await db.exec(
       'INSERT INTO wf_users (id, name, email, role, partner_id, invite_hash, invite_expires, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [id, name!, email!, role, partner ?? null, sha256(token), new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString(), now()],
+      [id, name!, email!, 'partner', partner!, sha256(token), new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString(), now()],
     );
     await record(db, actor, { kind: 'added', target_type: 'login', target_id: id, summary: `Made a login for ${name}` });
   });
@@ -243,6 +240,7 @@ export async function changePassword(user: User, current: string, next: string):
 }
 
 export async function renameUser(actor: Actor, input: Fields): Promise<void> {
+  must(actor, 'change');
   const name = input.text('name', { label: 'Name', required: true, max: 120 });
   input.done();
   await exec('UPDATE wf_users SET name = ? WHERE id = ?', [name!, actor.id]);

@@ -134,9 +134,9 @@ export async function createDecision(actor: Actor, input: Fields): Promise<strin
 }
 
 /**
- * Records a partner's answer. Partners answer for themselves; the owner, or
- * Claude on the owner's word, can note an answer given elsewhere (for example
- * on WhatsApp), and then has to say how it was given.
+ * Records a partner's answer. The owner answers here as the partner they are.
+ * What the others say, for example on WhatsApp, is noted by the owner, or by
+ * Claude on the owner's word, together with how it was given.
  */
 export async function castVote(actor: Actor, decisionId: string, input: Fields): Promise<void> {
   const who = input.text('partner_id', { label: 'Partner' }) ?? actor.partner_id;
@@ -144,7 +144,6 @@ export async function castVote(actor: Actor, decisionId: string, input: Fields):
   const how = input.text('how', { label: 'How it was given', max: 160 });
   if (!who) input.fail('partner_id', 'Choose the partner');
   input.done();
-  if (actor.role === 'partner' && who !== actor.partner_id) throw new PanelError('You can only answer for yourself', 403);
   if (who !== actor.partner_id && !how) throw new PanelError('Say how the answer was given, for example "WhatsApp, 28 Dec"', 400, { how: 'Say how it was given' });
   const [decision, partner] = await Promise.all([
     one<{ title: string }>('SELECT title FROM wf_decisions WHERE id = ? AND deleted_at IS NULL', [decisionId]),

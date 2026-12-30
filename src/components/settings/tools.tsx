@@ -1,13 +1,16 @@
 'use client';
 
 import { KeyRound, Lock, LogOut, MessageCircle, MonitorSmartphone, Moon, Power, Smartphone, Sun, Upload, UserPlus } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { useEffect, useOptimistic, useState, useSyncExternalStore, useTransition } from 'react';
 import { changePassword, createKey, importRecords, inviteUser, renewInvite, revokeKey, saveMyName, saveWhoIAm, setImportOpen, setTheme, setUserActive, signOutOthers } from '@/app/actions';
 import { Password } from '@/components/shell/door-forms';
+import { showTheme } from '@/components/shell/theme';
+import { useMayChange } from '@/components/shell/who';
 import { CopyText } from '@/components/subscriber-tools';
 import { ConfirmButton, useRun } from '@/components/ui/confirm';
 import { Drawer, DrawerButton } from '@/components/ui/drawer';
 import { ActionForm, Choose, Foot, Submit, Text, useFormState } from '@/components/ui/form';
+import type { Theme } from '@/lib/theme';
 
 // ── You ─────────────────────────────────────────────────────────
 
@@ -60,8 +63,8 @@ export function SignOutOthers() {
 
 const THEMES = [{ value: 'auto', label: 'Same as this device', icon: MonitorSmartphone }, { value: 'light', label: 'Light', icon: Sun }, { value: 'dark', label: 'Dark', icon: Moon }] as const;
 
-export function ThemePicker({ now }: { now: 'auto' | 'light' | 'dark' }) {
-  const [theme, setLocal] = useState(now);
+export function ThemePicker({ now }: { now: Theme | 'auto' }) {
+  const [theme, choose] = useOptimistic(now);
   const [, start] = useTransition();
   return (
     <fieldset>
@@ -72,11 +75,11 @@ export function ThemePicker({ now }: { now: 'auto' | 'light' | 'dark' }) {
             <input
               type="radio" name="theme" checked={theme === value}
               onChange={() => {
-                setLocal(value);
-                // Shows at once, and the server remembers it for the next visit.
-                if (value === 'auto') document.documentElement.removeAttribute('data-theme');
-                else document.documentElement.setAttribute('data-theme', value);
-                start(() => setTheme(value));
+                showTheme(value);
+                start(async () => {
+                  choose(value);
+                  await setTheme(value);
+                });
               }}
             />
             <Icon strokeWidth={1.9} /> {label}
@@ -103,6 +106,7 @@ const watch = (fn: () => void) => {
 
 /** Offers the browser's own "install" where there is one, and says how where there is not. */
 export function Install() {
+  const mayChange = useMayChange();
   const [offer, setOffer] = useState<InstallEvent | null>(null);
   const installed = useSyncExternalStore(watch, standalone, () => false);
   useEffect(() => {
@@ -113,7 +117,7 @@ export function Install() {
     window.addEventListener('beforeinstallprompt', keep);
     return () => window.removeEventListener('beforeinstallprompt', keep);
   }, []);
-  if (installed) return <p>You have it on this device. Hold its icon for shortcuts to add a bill, log a call or make a task.</p>;
+  if (installed) return <p>You have it on this device.{mayChange && ' Hold its icon for shortcuts to add a bill, log a call or make a task.'}</p>;
   return (
     <div className="space-y-4">
       {offer ? (
@@ -121,7 +125,7 @@ export function Install() {
       ) : (
         <p>Open this page in Chrome on the phone, press the three dots, then <b>Add to Home screen</b>. On an iPhone use Safari&apos;s share button.</p>
       )}
-      <p>After that, a payment screenshot takes two taps: press <b>Share</b> on it and choose <b>WebFarm</b>.</p>
+      {mayChange && <p>After that, a payment screenshot takes two taps: press <b>Share</b> on it and choose <b>WebFarm</b>.</p>}
     </div>
   );
 }
@@ -156,13 +160,11 @@ export function Invite({ partners }: { partners: { id: string; name: string }[] 
 }
 
 function InviteForm({ partners, who, setWho, done }: { partners: { id: string; name: string }[]; who: string; setWho: (v: string) => void; done: (m: { name: string; token: string }) => void }) {
-  const [name, setName] = useState('');
   return (
-    <ActionForm action={inviteUser} hidden={{ role: 'partner' }} onDone={(r) => done({ name: partners.find((p) => p.id === who)?.name ?? name, token: r.data! })} className="space-y-4">
-      <Choose name="partner_id" label="Who is it for?" options={partners.map((p) => ({ value: p.id, label: p.name }))} empty="Someone who is not a partner" value={who} onChange={setWho} />
-      {!who && <Text name="name" label="Their name" value={name} onChange={(e) => setName(e.target.value)} />}
+    <ActionForm action={inviteUser} onDone={(r) => done({ name: partners.find((p) => p.id === who)!.name, token: r.data! })} className="space-y-4">
+      <Choose name="partner_id" label="Which partner is it for?" options={partners.map((p) => ({ value: p.id, label: p.name }))} value={who} onChange={setWho} />
       <Text name="email" label="Their email" type="email" inputMode="email" hint="They sign in with this. The panel does not send any email." />
-      <p className="note">They can see everything, add bills, calls and tasks, and answer questions with their own name. They cannot delete, change profit shares or publish.</p>
+      <p className="note">They can look at everything: companies, money, receipts, partners and history. They cannot add, change or delete anything.</p>
       <Foot><Submit>Make the link</Submit></Foot>
     </ActionForm>
   );
@@ -180,7 +182,7 @@ export function LoginTools({ id, name, on }: { id: string; name: string; on: boo
       {on ? (
         <ConfirmButton
           label="Turn off" icon={<Power />} className="btn btn-quiet btn-sm" title={`Turn off the login of ${name}?`} yes="Turn it off"
-          text="They are signed out everywhere at once. What they added stays, and you can turn the login on again." run={() => setUserActive(id, false)}
+          text="They are signed out everywhere at once. You can turn the login on again at any time." run={() => setUserActive(id, false)}
         />
       ) : <TurnOn id={id} />}
     </>

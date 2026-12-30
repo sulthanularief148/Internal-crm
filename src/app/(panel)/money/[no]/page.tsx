@@ -10,6 +10,7 @@ import { movement, slipFiles } from '@/components/money/entry-list';
 import { CancelEntry, EditEntry, RestoreEntry, TakeOff } from '@/components/money/entry-tools';
 import { AddOther } from '@/components/money/add-other';
 import { Page, Part } from '@/components/shell/page';
+import { Facts, type Fact } from '@/components/ui/facts';
 import { agoLabel, longDayLabel, todayIn } from '@/lib/dates';
 import { KIND_LABEL, partiesOf, PROOF_LABEL, proofState } from '@/lib/ledger';
 import { plainRupees, rupees } from '@/lib/money';
@@ -47,9 +48,10 @@ export default async function EntryPage({ params }: Props) {
     id: e.id, kind: e.kind, what: e.what, amount: plainRupees(e.amount), from, to, on_date: e.on_date, date_note: e.date_note, tax: e.tax === null ? '' : plainRupees(e.tax), category: e.category,
     supplier: e.supplier, project_id: e.project_id, ref: e.ref, bill_proof: e.bill_proof, pay_proof: e.pay_proof, proof_needed: e.proof_needed, proof_from: e.proof_from, note: e.note,
   };
-  const facts: [string, React.ReactNode][] = [
+  const facts: Fact[] = [
     ['Kind', KIND_LABEL[e.kind]],
     ['Date', e.on_date ? `${longDayLabel(e.on_date)} ${e.on_date.slice(0, 4)}` : (e.date_note ?? 'Not known')],
+    ['About the date', e.on_date && e.date_note],
     ['Who', movement(e, partners)],
     ['Category', e.kind === 'cost' && e.category && <Link href={`/money/log?category=${encodeURIComponent(e.category)}`} className="link">{e.category}</Link>],
     ['Shop or company', e.supplier],
@@ -78,20 +80,20 @@ export default async function EntryPage({ params }: Props) {
       ) : value === 'na' || !open ? (
         <div className="slip-none flex aspect-[3/4] items-center justify-center rounded-[4px] p-4 text-center text-sm text-faint">{value === 'na' ? 'Not needed here' : 'No photo'}</div>
       ) : value === 'yes' ? (
-        <EmptySlip entry={e.id} what={e.what} role={role} big><Camera className="h-6 w-6" /><span className="px-3 text-center text-sm">Marked as kept. Add the photo</span></EmptySlip>
+        <EmptySlip entry={e.id} what={e.what} role={role} big missing="Marked as kept. The photo is not here yet"><Camera className="h-6 w-6" /><span className="px-3 text-center text-sm">Marked as kept. Add the photo</span></EmptySlip>
       ) : (
-        <EmptySlip entry={e.id} what={e.what} role={role} big><Camera className="h-6 w-6" /><span className="text-sm font-semibold">{role === 'bill' ? 'Add the bill' : 'Add the proof'}</span></EmptySlip>
+        <EmptySlip entry={e.id} what={e.what} role={role} big missing="Not here yet"><Camera className="h-6 w-6" /><span className="text-sm font-semibold">{role === 'bill' ? 'Add the bill' : 'Add the proof'}</span></EmptySlip>
       )}
     </figure>
   );
 
   return (
     <Page
-      before={<Link href="/money/log" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-white"><ArrowLeft className="h-4 w-4" /> All entries</Link>}
+      before={<Link href="/money/log" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-on-frame"><ArrowLeft className="h-4 w-4" /> All entries</Link>}
       title={e.what}
       band={
         <div className="-mt-3 flex items-center justify-between gap-4">
-          <p className="num font-head text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-white">{e.kind === 'client' && '+'}{rupees(e.amount)}</p>
+          <p className="num font-head text-[2.25rem] font-semibold leading-none tracking-[-0.03em] text-on-frame">{e.kind === 'client' && '+'}{rupees(e.amount)}</p>
           {open && <EditEntry entry={values} />}
         </div>
       }
@@ -113,14 +115,12 @@ export default async function EntryPage({ params }: Props) {
               {paper('payment', 'Payment proof', pays, e.pay_proof)}
             </div>
             {others.length > 0 && <div className="mt-6 flex flex-wrap gap-3">{others.map((f) => <Slip key={f.id} files={files} at={show.find((x) => x.f === f)!.i} className="!h-24 !w-[72px]" />)}</div>}
-            {open && <div className="mt-5"><AddOther entry={e.id} what={e.what}><Plus /> Add another file</AddOther></div>}
+            {open && <div className="mt-5 empty:hidden"><AddOther entry={e.id} what={e.what}><Plus /> Add another file</AddOther></div>}
           </Part>
         </div>
         <div className="space-y-10">
           <Part title="Details">
-            <dl className="board rows">
-              {facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-6 px-4 py-3"><dt className="flex-none text-faint">{k}</dt><dd className="min-w-0 text-right font-medium text-text">{v}</dd></div>)}
-            </dl>
+            <Facts items={facts} />
             {e.note && <p className="prose-text mt-4">{e.note}</p>}
           </Part>
           {history.length > 0 && <Part title="What happened"><History items={history} today={today} /></Part>}

@@ -30,6 +30,7 @@ function inWords(w: Week): string {
 
 export default async function WeeklyPage() {
   const [user, [all, first, targets]] = await withUser(() => Promise.all([listWeeks(12), firstWeek(), readTargets()]));
+  const mayChange = can(user, 'change');
   const today = todayIn();
   const monday = mondayOf(today);
   const now = all[all.length - 1];
@@ -51,11 +52,11 @@ export default async function WeeklyPage() {
         <dl className="grid max-w-5xl grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-4">
           {SHOWN.map(([k, name]) => (
             <div key={k}>
-              <dt className="text-sm font-medium text-on-ink-2">{name}</dt>
+              <dt className="text-sm font-medium text-on-frame-2">{name}</dt>
               <dd>
-                <span className="num font-head text-2xl font-semibold tracking-[-0.02em] text-white">{now[k]}</span>
-                {t(k) > 0 && <span className="num text-sm text-on-ink-2"> of {t(k)}</span>}
-                <span className="mt-2 block h-2 rounded-full bg-ink-2"><span className="block h-full rounded-full" style={{ width: now[k] ? `max(${share(now[k], Math.max(t(k), 1))}%, 4px)` : 0, background: t(k) && now[k] >= t(k) ? '#2fb67c' : '#a66bff' }} /></span>
+                <span className="num font-head text-2xl font-semibold tracking-[-0.02em] text-on-frame">{now[k]}</span>
+                {t(k) > 0 && <span className="num text-sm text-on-frame-2"> of {t(k)}</span>}
+                <span className="mt-2 block h-2 rounded-full bg-frame-2"><span className="block h-full rounded-full" style={{ width: now[k] ? `max(${share(now[k], Math.max(t(k), 1))}%, 4px)` : 0, background: t(k) && now[k] >= t(k) ? 'var(--good)' : 'var(--frame-violet)' }} /></span>
               </dd>
             </div>
           ))}
@@ -75,7 +76,7 @@ export default async function WeeklyPage() {
         <Part title="Week by week">
           <ul className="board rows md:hidden">
             {latest.map((w) => (
-              <li key={w.week} className="flex items-start gap-3 py-3.5 pl-4 pr-2">
+              <li key={w.week} className={`flex items-start gap-3 py-3.5 pl-4 ${mayChange ? 'pr-2' : 'pr-4'}`}>
                 <div className="min-w-0 flex-1">
                   <h3>{dayLabel(w.week, today)}</h3>
                   <p className="mt-0.5">{inWords(w)}{w.typed.some((k) => byHand(w, k)) && <span className="text-faint">*</span>}</p>
@@ -87,7 +88,7 @@ export default async function WeeklyPage() {
           </ul>
           <div className="board overflow-x-auto max-md:hidden">
             <table className="table">
-              <thead><tr><th>Week of</th><th className="r">Contacts</th><th className="r">Conversations</th><th className="r">Meetings</th><th className="r">Proposals</th><th className="r">Wins</th><th className="r">Signed</th><th><span className="sr-only">Change</span></th></tr></thead>
+              <thead><tr><th>Week of</th><th className="r">Contacts</th><th className="r">Conversations</th><th className="r">Meetings</th><th className="r">Proposals</th><th className="r">Wins</th><th className="r">Signed</th>{mayChange && <th><span className="sr-only">Change</span></th>}</tr></thead>
               <tbody>
                 {latest.map((w) => (
                   <Fragment key={w.week}>
@@ -95,9 +96,9 @@ export default async function WeeklyPage() {
                       <th scope="row" className="!text-[0.875rem] !text-text">{dayLabel(w.week, today)}</th>
                       {(['touches', 'conversations', 'meetings', 'proposals', 'wins'] as const).map((k) => <td key={k} className="r" data-tip={w.typed.includes(k) ? `Typed in by hand\n${w.counted[k]} counted in the panel` : undefined}>{w[k]}{byHand(w, k) ? <span className="text-faint">*</span> : ''}</td>)}
                       <td className="r">{w.signed_paise ? rupees(w.signed_paise) : ''}</td>
-                      <td className="r"><EditWeek week={w} className="btn btn-quiet btn-icon btn-sm" /></td>
+                      {mayChange && <td className="r"><EditWeek week={w} className="btn btn-quiet btn-icon btn-sm" /></td>}
                     </tr>
-                    {w.note && <tr><td colSpan={8} className="!pt-0 text-[0.8125rem] text-faint"><p className="max-w-[95ch]">{w.note}</p></td></tr>}
+                    {w.note && <tr><td colSpan={mayChange ? 8 : 7} className="!pt-0 text-[0.8125rem] text-faint"><p className="max-w-[95ch]">{w.note}</p></td></tr>}
                   </Fragment>
                 ))}
               </tbody>

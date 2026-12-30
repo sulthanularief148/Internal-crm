@@ -76,7 +76,6 @@ export function EntryForm({
   const projects = choices.projects.map((p) => ({ value: p.id, label: p.name }));
   const from = entry?.from ?? preset?.from ?? null;
   const to = entry?.to ?? preset?.to ?? null;
-  const owner = choices.me.role === 'owner';
   const project = (
     <Choose
       name="project_id" label="Project" options={projects} defaultValue={entry?.project_id ?? preset?.project_id} empty={kind === 'client' ? 'Not for a project' : 'None'}
@@ -86,7 +85,7 @@ export function EntryForm({
   return (
     <ActionForm action={saveEntry} onDone={onDone} hidden={{ id: entry?.id, file_id: fileId }} className="space-y-5" quiet={!entry}>
       {fixed && !entry ? <input type="hidden" name="kind" value={kind} /> : (
-        <Picks name="kind" label="What kind of money is it?" options={owner || kind === 'fee' ? KINDS : KINDS.filter((k) => k.value !== 'fee')} value={kind} onChange={(v) => setKind(v as EntryKind)} />
+        <Picks name="kind" label="What kind of money is it?" options={KINDS} value={kind} onChange={(v) => setKind(v as EntryKind)} />
       )}
       {!entry && kind === 'cost' && !fileId && <Photos name="bill" label="Photo of the bill" hint="Take a photo, or pick a screenshot or PDF." initial={photos} />}
       <Money name="amount" label="Amount" big defaultValue={entry?.amount ?? preset?.amount ?? ''} hint={kind === 'fee' && !entry ? 'Leave empty to book what is still due on the project.' : undefined} />

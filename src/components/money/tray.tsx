@@ -6,6 +6,7 @@ import { addProof, removeFile } from '@/app/actions';
 import { Slip } from '@/components/files/slip';
 import type { FileView } from '@/components/files/bus';
 import { openAdd } from '@/components/shell/bus';
+import { useMayChange } from '@/components/shell/who';
 import { ConfirmButton } from '@/components/ui/confirm';
 import { DrawerButton } from '@/components/ui/drawer';
 import { ActionForm, Foot, Picks, Submit, useFormState } from '@/components/ui/form';
@@ -56,6 +57,7 @@ function Match({ file, entries, done }: { file: FileView; entries: OpenEntry[]; 
 
 /** Photos kept for later, each waiting to be matched to a bill. */
 export function Tray({ files, entries, mayRemove }: { files: FileView[]; entries: OpenEntry[]; mayRemove: boolean }) {
+  const mayChange = useMayChange();
   return (
     <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
       {files.map((f, i) => (
@@ -63,11 +65,13 @@ export function Tray({ files, entries, mayRemove }: { files: FileView[]; entries
           <Slip files={files} at={i} className="!h-[104px] !w-[78px]" />
           <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
             <p className="line-clamp-2 font-medium text-text">{f.title}</p>
-            <div className="flex flex-wrap gap-1.5">
-              <DrawerButton label="Match" icon={<Link2 />} title="Match it to an entry" className="btn btn-sm btn-main">{(close) => <Match file={f} entries={entries} done={close} />}</DrawerButton>
-              <button type="button" className="btn btn-sm" onClick={() => openAdd({ kind: 'bill', preset: { file_id: f.id } })}><FilePlus2 /> New bill</button>
-              {mayRemove && <ConfirmButton icon={<Trash2 />} ariaLabel={`Remove ${f.title}`} className="btn btn-quiet btn-icon btn-sm" title="Remove this file?" text="Use this for photos that were kept by mistake." yes="Remove" run={() => removeFile(f.id)} />}
-            </div>
+            {mayChange && (
+              <div className="flex flex-wrap gap-1.5">
+                <DrawerButton label="Match" icon={<Link2 />} title="Match it to an entry" className="btn btn-sm btn-main">{(close) => <Match file={f} entries={entries} done={close} />}</DrawerButton>
+                <button type="button" className="btn btn-sm" onClick={() => openAdd({ kind: 'bill', preset: { file_id: f.id } })}><FilePlus2 /> New bill</button>
+                {mayRemove && <ConfirmButton icon={<Trash2 />} ariaLabel={`Remove ${f.title}`} className="btn btn-quiet btn-icon btn-sm" title="Remove this file?" text="Use this for photos that were kept by mistake." yes="Remove" run={() => removeFile(f.id)} />}
+              </div>
+            )}
           </div>
         </li>
       ))}

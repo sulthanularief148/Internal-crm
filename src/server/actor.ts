@@ -3,19 +3,21 @@ import { PanelError } from '@/lib/fields';
 import { todayIn } from '@/lib/dates';
 import { now, type Db } from './db';
 
-/** Who is doing something: a person who signed in, or Claude through its key. */
+/** Who is doing something: a person who signed in, Claude through its key, or a visitor through a form on the website. */
 export interface Actor {
   id: string;
   name: string;
-  role: 'owner' | 'partner' | 'claude';
+  role: 'owner' | 'partner' | 'claude' | 'website';
   partner_id: string | null;
 }
 
 /**
- * What each role may do beyond reading and adding. Claude can never delete,
+ * What each role may do beyond looking. Partners see everything and change
+ * nothing. Claude adds and changes things for the owner, but can never delete,
  * change profit shares or touch logins, whatever it is asked.
  */
 const RIGHTS = {
+  change: ['owner', 'claude', 'website'],
   remove: ['owner'],
   shares: ['owner'],
   logins: ['owner'],
@@ -30,6 +32,7 @@ export function can(actor: Pick<Actor, 'role'>, right: Right): boolean {
 }
 
 const REFUSED: Record<Right, string> = {
+  change: 'Only the owner can add or change things',
   remove: 'Only the owner can remove or restore things',
   shares: 'Only the owner can change profit shares and capital',
   logins: 'Only the owner can manage logins',
@@ -54,8 +57,13 @@ export interface Happening {
   on_date?: string;
 }
 
-/** Writes one line in the history. Every change goes through here. */
+/**
+ * Writes one line in the history. Every change goes through here, so this is
+ * also the last gate: for someone who may only look it fails, and takes the
+ * change with it. Their own password is the one thing they may change.
+ */
 export async function record(db: Db, actor: Actor, h: Happening): Promise<void> {
+  if (h.target_type !== 'login' || h.target_id !== actor.id) must(actor, 'change');
   await db.exec(
     `INSERT INTO wf_activity (at, on_date, actor, actor_kind, kind, result, target_type, target_id, summary, detail)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

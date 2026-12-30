@@ -8,6 +8,7 @@ import { AddNote, EnquiryState, RemoveEnquiry, ToPipeline } from '@/components/e
 import { Slip } from '@/components/files/slip';
 import { History } from '@/components/history';
 import { Page, Part } from '@/components/shell/page';
+import { Facts, type Fact } from '@/components/ui/facts';
 import { agoLabel, momentLabel, todayIn } from '@/lib/dates';
 import { budgetOf, websiteFiles } from '@/lib/enquiries';
 import { phoneLinks, webLink } from '@/lib/sales';
@@ -30,6 +31,7 @@ export default async function EnquiryPage({ params }: Props) {
   const { id } = await params;
   const [user, [e, history]] = await withUser(() => Promise.all([load(id), historyOf('enquiry', id)]));
   if (!e) notFound();
+  const mayChange = can(user, 'change');
   const phones = phoneLinks([e.country_code && e.phone && !e.phone.startsWith('+') ? e.country_code : null, e.phone].filter(Boolean).join(' '));
   const place = [e.city, e.state, e.country].filter(Boolean).join(', ');
   const web = webLink(e.existing_website);
@@ -37,13 +39,13 @@ export default async function EnquiryPage({ params }: Props) {
   const onWebsite = websiteFiles(e);
   const budget = budgetOf(e);
   const came = [e.utm_source && `${e.utm_source}${e.utm_medium ? ` (${e.utm_medium})` : ''}`, e.utm_campaign, e.referral_source].filter(Boolean).join(', ');
-  const facts: [string, React.ReactNode][] = [
+  const facts: Fact[] = [
     ['Service', e.service_required], ['Budget', budget], ['Timeline', e.preferred_timeline], ['Industry', e.industry], ['Company size', e.company_size], ['Technology', e.preferred_technology],
     ['Website now', web ? <a key="w" href={web} target="_blank" rel="noopener nofollow" className="link break-all">{e.existing_website!.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a> : e.existing_website],
     ['Prefers', e.contact_preference], ['Came from', came], ['Sent with', [e.device, e.browser, e.user_country].filter(Boolean).join(', ')], ['Number', e.lead_id],
   ];
   const contact = (
-    <Part title="Answer them">
+    <Part title={mayChange ? 'Answer them' : 'How to reach them'}>
       <ul className="board rows">
         {phones.map((p) => <Way key={p.tel} icon={<Phone />}><a href={p.tel} className="link num">{p.label}</a>{p.wa && <a href={p.wa} target="_blank" rel="noopener" className="link ml-4 text-sm">WhatsApp</a>}</Way>)}
         {!phones.length && e.phone && <Way icon={<Phone />}>{e.phone}</Way>}
@@ -54,10 +56,10 @@ export default async function EnquiryPage({ params }: Props) {
   );
   return (
     <Page
-      before={<Link href="/enquiries" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-white"><ArrowLeft className="h-4 w-4" /> Enquiries</Link>}
+      before={<Link href="/enquiries" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-on-frame"><ArrowLeft className="h-4 w-4" /> Enquiries</Link>}
       title={e.company_name && e.company_name !== e.name ? `${e.name}, ${e.company_name}` : e.name}
       actions={e.pipeline_id ? <Link href={`/pipeline/${e.pipeline_id}`} className="btn"><Sprout /> Open in the pipeline</Link> : <ToPipeline id={e.id} />}
-      band={<p className="-mt-3 text-on-ink-2">{[e.job_title, e.service_required, budget && `budget ${budget}`, `sent ${agoLabel(e.created_at)}`].filter(Boolean).join(', ')}</p>}
+      band={<p className="-mt-3 text-on-frame-2">{[e.job_title, e.service_required, budget && `budget ${budget}`, `sent ${agoLabel(e.created_at)}`].filter(Boolean).join(', ')}</p>}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-10">
@@ -81,6 +83,7 @@ export default async function EnquiryPage({ params }: Props) {
             </Part>
           )}
           <Part title="Notes">
+            {!notes.length && !mayChange && <p className="text-faint">No notes yet.</p>}
             {notes.length > 0 && (
               <ul className="mb-5 space-y-3">
                 {notes.map((n, i) => (
@@ -99,9 +102,7 @@ export default async function EnquiryPage({ params }: Props) {
           <div className="max-xl:hidden">{contact}</div>
           <Part title="Where it stands"><EnquiryState key={`${e.status}${e.priority}${e.assigned_executive}`} id={e.id} status={e.status} priority={e.priority} owner={e.assigned_executive} /></Part>
           <Part title="Details">
-            <dl className="board rows">
-              {facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-6 px-4 py-3"><dt className="flex-none text-faint">{k}</dt><dd className="min-w-0 text-right font-medium text-text">{v}</dd></div>)}
-            </dl>
+            <Facts items={facts} />
           </Part>
           {can(actorOf(user), 'remove') && <RemoveEnquiry id={e.id} name={e.name} />}
         </div>

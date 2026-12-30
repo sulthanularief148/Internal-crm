@@ -31,10 +31,11 @@ It is made for a phone first. Bills are photographed, shrunk on the phone and at
 ## How it is built
 
 - **Money is a double-entry book.** Every entry moves an amount from one account to another, in whole paise. Balances, totals and fees are always worked out from the entries and never stored, so they cannot drift apart. Entries are cancelled with a reason, never deleted.
-- **Two levels of login.** An owner can do everything. A partner can add and change records, but cannot remove them, change shares or make logins. The server checks this for every change, not only the buttons.
-- **Claude has less reach than a partner.** It connects by OAuth 2.1 (with PKCE) to a small MCP server with about 30 operations. It cannot delete, cancel, change shares or fees, make logins or publish, and the history marks everything it changed. See [`docs/claude-connection.md`](docs/claude-connection.md).
+- **Two kinds of login.** The owner can do everything. A partner sees every detail and can change nothing except their own password. The server refuses any other change from them, and their screens do not show the buttons.
+- **Claude writes for the owner, with limits.** It connects by OAuth 2.1 (with PKCE) to a small MCP server with about 30 operations. It cannot delete, cancel, change shares or fees, make logins or publish, and the history marks everything it changed. See [`docs/claude-connection.md`](docs/claude-connection.md).
 - **Photos stay out of the chat.** To add a photo, Claude gets an address that takes one file, once, within 20 minutes.
 - **Pages are drawn on the server**, with the few interactive parts sent to the browser. The charts are plain SVG written for this panel, checked for colour-blind readers and for both themes.
+- **Light and dark.** The panel follows the device until someone presses the sun or the moon. The choice is kept in a cookie, so the server already sends the page in the right colours.
 
 ### Security
 

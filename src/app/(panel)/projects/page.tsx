@@ -51,7 +51,7 @@ export default async function ProjectsPage() {
 
   return (
     <Page before="Projects" title={title} actions={<AddButton kind="project"><Plus /> New project</AddButton>}>
-      {!projects.length && <Empty title="A project keeps one client's work together" action={<AddButton kind="project"><Plus /> New project</AddButton>}>Its price, payments, bills, partner fees and tasks. Add one when a client says yes.</Empty>}
+      {!projects.length && <Empty title="A project keeps one client's work together" action={<AddButton kind="project"><Plus /> New project</AddButton>}>Its price, payments, bills, partner fees and tasks. A project starts when a client says yes.</Empty>}
       <div className="space-y-10">
         {running.length + planned.length > 0 && list([...running, ...planned])}
         {finished.length > 0 && <Part title="Finished">{list(finished)}</Part>}

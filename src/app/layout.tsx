@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { cookies } from 'next/headers';
+import { chosenTheme, FRAME } from '@/lib/theme';
 import './globals.css';
 
 // Both fonts are cut down to the letters the panel uses, ₹ included.
@@ -15,17 +16,21 @@ export const metadata: Metadata = {
   icons: { apple: '/apple-touch-icon.png' },
 };
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  viewportFit: 'cover',
-  themeColor: '#120d20',
-};
+const theme = async () => chosenTheme((await cookies()).get('wf_theme')?.value);
+
+export async function generateViewport(): Promise<Viewport> {
+  const chosen = await theme();
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover',
+    themeColor: chosen ? FRAME[chosen] : [{ media: '(prefers-color-scheme: light)', color: FRAME.light }, { media: '(prefers-color-scheme: dark)', color: FRAME.dark }],
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const theme = (await cookies()).get('wf_theme')?.value;
   return (
-    <html lang="en-IN" data-theme={theme === 'light' || theme === 'dark' ? theme : undefined} className={`${inter.variable} ${tight.variable}`}>
+    <html lang="en-IN" data-theme={(await theme()) ?? undefined} className={`${inter.variable} ${tight.variable}`}>
       <body>{children}</body>
     </html>
   );

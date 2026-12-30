@@ -1,6 +1,6 @@
 import 'server-only';
 import { PanelError } from '@/lib/fields';
-import type { Actor } from './actor';
+import { must, type Actor } from './actor';
 import { exec, newId, now, one } from './db';
 import { ALIVE } from './keys';
 import { newSecret, sha256 } from './passwords';
@@ -14,6 +14,7 @@ const MINUTES = 20;
 
 /** Makes an address that takes one file, so photos never travel through a chat. */
 export async function makeLink(actor: Actor, use: LinkUse): Promise<string> {
+  must(actor, 'change');
   const token = newSecret();
   await exec('INSERT INTO wf_tokens (id, kind, name, hash, client_id, meta, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [
     newId('link'), 'link', actor.name.slice(0, 120), sha256(token), actor.id.slice(0, 64), JSON.stringify({ use, role: actor.role, partner_id: actor.partner_id }), now(), new Date(Date.now() + MINUTES * 60_000).toISOString(),

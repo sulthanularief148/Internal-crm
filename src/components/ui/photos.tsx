@@ -128,7 +128,7 @@ export function Photos({ name, label, hint, max = 4, initial }: { name: string; 
             )}
             <button
               type="button" aria-label={`Take off ${p.name}`} onClick={() => setList(list.filter((x) => x !== p))}
-              className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white"
+              className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#120d20] text-white"
             >
               <X className="h-4 w-4" />
             </button>

@@ -65,7 +65,8 @@ async function find(kind: string, table: string, columns: string[], label: strin
   const byId = await one<{ id: string }>(`SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`, [t]);
   if (byId) return byId.id;
   const words = matching(t, columns, also)!;
-  const rows = await query<{ id: string; name: string; also: string | null }>(`SELECT id, ${columns[0]} name, ${label} also FROM ${table} WHERE deleted_at IS NULL AND ${words.sql} LIMIT 9`, words.params);
+  // The exact name comes first, so it is found however many others contain it.
+  const rows = await query<{ id: string; name: string; also: string | null }>(`SELECT id, ${columns[0]} name, ${label} also FROM ${table} WHERE deleted_at IS NULL AND ${words.sql} ORDER BY ${columns[0]} = ? DESC, ${columns[0]} LIMIT 9`, [...words.params, t]);
   const same = rows.filter((x) => x.name.toLowerCase() === t.toLowerCase());
   if (rows.length === 1) return rows[0].id;
   if (same.length === 1) return same[0].id;

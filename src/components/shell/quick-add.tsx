@@ -19,6 +19,7 @@ import type { Result } from '@/lib/result';
 import type { ContactRule, TouchKind } from '@/lib/sales';
 import { onAdd, type AddKind, type AddRequest } from './bus';
 import { forgetChoices, useChoices } from './choices';
+import { useMayChange } from './who';
 
 const MENU: { kind: AddKind; label: string; text: string; icon: typeof Camera }[] = [
   { kind: 'bill', label: 'Bill', text: 'Take a photo and type the amount', icon: Camera },
@@ -35,6 +36,7 @@ const TITLE: Record<AddKind, string> = {
 
 /** The one drawer that every "add" button opens, on every page. */
 export function QuickAdd() {
+  const mayChange = useMayChange();
   const [req, setReq] = useState<AddRequest | null>(null);
   const router = useRouter();
   const path = usePathname();
@@ -51,9 +53,9 @@ export function QuickAdd() {
     const kind = new URLSearchParams(window.location.search).get('add') as AddKind | null;
     if (!kind || !(kind in TITLE)) return;
     window.history.replaceState(null, '', window.location.pathname);
-    const t = setTimeout(() => setReq({ kind }), 0);
+    const t = setTimeout(() => (mayChange ? setReq({ kind }) : toast('You can look at everything here. Only the owner can add things')), 0);
     return () => clearTimeout(t);
-  }, [path]);
+  }, [path, mayChange]);
 
   const close = () => setReq(null);
   const open = (href: string) => ({ label: 'Open', run: () => router.push(href) });

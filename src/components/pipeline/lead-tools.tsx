@@ -4,10 +4,12 @@ import { PenLine, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { removeLead, restoreLead } from '@/app/actions';
 import { LeadForm, type LeadValues } from '@/components/forms/lead-form';
+import { useMayChange } from '@/components/shell/who';
 import { ConfirmButton, useRun } from '@/components/ui/confirm';
 import { DrawerButton } from '@/components/ui/drawer';
 
 export function EditLead({ lead, choices }: { lead: LeadValues; choices: { segments: string[]; owners: string[] } }) {
+  if (!useMayChange()) return null;
   return (
     <DrawerButton label="Edit" icon={<PenLine />} title={`Edit ${lead.company}`} className="btn btn-quiet btn-sm" wide>
       {(close) => <LeadForm lead={lead} choices={choices} onDone={close} />}

@@ -300,6 +300,14 @@ describe('what Claude can do', async () => {
     expect((await call('history', { text: 'Paid to a partner', limit: 1 })).out[0]).not.toHaveProperty('about');
   });
 
+  it('finds the company with exactly that name, however many others contain it', async () => {
+    for (const company of ['Lotus', ...Array.from({ length: 12 }, (_, i) => `Lotus Foods ${i + 1}`)]) await call('add_company', { company });
+    // The one that is meant comes last in the table.
+    await exec(`UPDATE wf_leads SET id = CONCAT('zz_', id) WHERE company = 'Lotus'`);
+    expect((await call('get_company', { company: 'lotus' })).out).toMatchObject({ company: 'Lotus' });
+    expect((await call('get_company', { company: 'lotus foods' })).text).toContain('More than one company matches');
+  });
+
   it('gives an address for the old records only while the import is open', async () => {
     const tools = async () => ((await read(await say(pass, 'tools/list'))).result.tools as { name: string }[]).map((t) => t.name);
     expect(await tools()).toContain('import_link');

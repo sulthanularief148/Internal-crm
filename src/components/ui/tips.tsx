@@ -16,7 +16,10 @@ export function Tips() {
   useEffect(() => {
     let current: Element | null = null;
     const show = (e: Event) => {
-      const el = (e.target as Element | null)?.closest?.('[data-tip]') ?? null;
+      const at = (e.target as Element | null)?.closest?.('[data-tip]') ?? null;
+      // A finger on a link or button opens it, and its tip would stay behind on the next page.
+      const tapped = e instanceof PointerEvent ? e.pointerType === 'touch' : !at?.matches(':focus-visible');
+      const el = tapped && at?.closest('a, button') ? null : at;
       if (el === current) return;
       current = el;
       if (!el) return setTip(null);

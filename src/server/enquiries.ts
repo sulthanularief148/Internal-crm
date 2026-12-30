@@ -299,7 +299,7 @@ const WIDTH: Record<string, number> = {
   referral_source: 255, ip_address: 100, description: 16_000, required_features: 16_000,
 };
 
-const VISITOR: Actor = { id: 'website', name: 'Website', role: 'partner', partner_id: null };
+const VISITOR: Actor = { id: 'website', name: 'Website', role: 'website', partner_id: null };
 
 /** Saves what a visitor sent. Files are kept with it, never on the server disk. */
 export async function insertEnquiry(data: NewEnquiry, files: { key: string; upload: Upload }[] = []): Promise<{ id: number; lead_id: string }> {

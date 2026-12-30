@@ -4,7 +4,7 @@ import { FileQuestion, Newspaper, Plus, Vote } from 'lucide-react';
 import { InOut } from '@/components/charts/money';
 import { Meter } from '@/components/charts/simple';
 import { ContactList } from '@/components/pipeline/contact-list';
-import { Field } from '@/components/pipeline/field';
+import { Road } from '@/components/pipeline/road';
 import { WhoAmI } from '@/components/settings/tools';
 import { AddButton } from '@/components/shell/add-button';
 import { FreshEvery } from '@/components/shell/fresh';
@@ -14,6 +14,7 @@ import { Due } from '@/components/ui/due';
 import { dueLabel, longDayLabel } from '@/lib/dates';
 import { rupees } from '@/lib/money';
 import { andList, dayLine, plural, sentence } from '@/lib/words';
+import { can } from '@/server/actor';
 import { isEmptyPanel } from '@/server/importer';
 import { withUser } from '@/server/session';
 import { partnersWithoutLogin } from '@/server/users';
@@ -30,7 +31,8 @@ function quiet(t: Today): string {
 
 export default async function TodayPage() {
   const [user, [t, empty]] = await withUser(() => Promise.all([loadToday(), isEmptyPanel()]));
-  if (empty) return <FirstDay day={t.day} />;
+  const mayChange = can(user, 'change');
+  if (empty) return <FirstDay day={t.day} mayChange={mayChange} />;
   const couldBe = user.role === 'owner' && !user.partner_id ? await partnersWithoutLogin() : [];
 
   const old = t.due.filter((l) => l.next_date! < t.day).length;
@@ -47,7 +49,7 @@ export default async function TodayPage() {
     <Page
       before={longDayLabel(t.day)}
       title={dayLine({ enquiries: left.enquiries, companies: t.due.length - old, tasks: due.length }, { companies: old, tasks: late.length }) ?? quiet(t)}
-      band={<Field marks={t.marks} today={t.day} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} grow small closed={false} />}
+      band={t.stages.some((s) => s.total) && <Road stages={t.stages} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} />}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-10">
@@ -57,7 +59,7 @@ export default async function TodayPage() {
               <ContactList enquiries={wrote} leads={contacts} today={t.day} />
             ) : (
               <Empty title="No one to contact today" action={<AddButton kind="touch" className="btn">Log a call</AddButton>}>
-                Give a company a next step with a date, and it shows up here on that day.
+                A company shows up here on the day of its next step.
               </Empty>
             )}
             {(left.enquiries > wrote.length || t.due.length > contacts.length) && (
@@ -113,7 +115,7 @@ export default async function TodayPage() {
           </Part>
 
           {(left.drafts > 0 || left.proof > 0 || left.votes.length > 0) && (
-            <Part title="Waiting for you">
+            <Part title={mayChange ? 'Waiting for you' : 'Still open'}>
               <ul className="board rows">
                 {left.drafts > 0 && <Wait href="/blog" icon={<Newspaper />} text={`${sentence(plural(left.drafts, 'article'))} ready to check and publish`} />}
                 {left.proof > 0 && <Wait href="/money/receipts" icon={<FileQuestion />} text={`${sentence(plural(left.proof, 'money entry', 'money entries'))} without full proof`} detail={`Worth ${rupees(left.proof_paise)}`} />}
@@ -141,16 +143,18 @@ function Wait({ href, icon, text, detail }: { href: string; icon: React.ReactNod
   );
 }
 
-function FirstDay({ day }: { day: string }) {
+function FirstDay({ day, mayChange }: { day: string; mayChange: boolean }) {
   return (
-    <Page before={longDayLabel(day)} title="The panel is ready and empty. Start with one of these.">
-      <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
-        <AddButton kind="lead" className="btn btn-main">Add the first company</AddButton>
-        <AddButton kind="bill" className="btn">Add a bill</AddButton>
-        <AddButton kind="task" className="btn">Add a task</AddButton>
-        <Link href="/settings#claude" className="btn">Connect Claude</Link>
-      </div>
-      <p className="mt-6 max-w-[60ch]">If your records are being moved from the sheet, they appear here on their own when that is done.</p>
+    <Page before={longDayLabel(day)} title={mayChange ? 'The panel is ready and empty. Start with one of these.' : 'The panel is ready and still empty.'}>
+      {mayChange && (
+        <div className="mb-6 grid max-w-3xl gap-3 sm:grid-cols-2">
+          <AddButton kind="lead" className="btn btn-main">Add the first company</AddButton>
+          <AddButton kind="bill" className="btn">Add a bill</AddButton>
+          <AddButton kind="task" className="btn">Add a task</AddButton>
+          <Link href="/settings#claude" className="btn">Connect Claude</Link>
+        </div>
+      )}
+      <p className="max-w-[60ch]">If your records are being moved from the sheet, they appear here on their own when that is done.</p>
       <FreshEvery seconds={8} />
     </Page>
   );

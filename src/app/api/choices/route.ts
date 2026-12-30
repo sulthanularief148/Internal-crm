@@ -16,7 +16,7 @@ export async function GET() {
     query<Choices['leads'][number]>('SELECT id, company, city, stage, contact_rule FROM wf_leads WHERE deleted_at IS NULL ORDER BY company'),
   ]);
   const body: Choices = {
-    me: { id: user.id, name: user.name, role: user.role, partner_id: user.partner_id },
+    me: { id: user.id, name: user.name, partner_id: user.partner_id },
     partners: partners.filter((p) => p.active).map(({ id, name, share_bp }) => ({ id, name, share_bp })),
     projects, ...money, ...lead, ...task, leads,
   };

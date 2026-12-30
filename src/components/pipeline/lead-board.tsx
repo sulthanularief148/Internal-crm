@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useOptimistic, useState, useTransition, type DragEvent } from 'react';
 import { moveLead } from '@/app/actions';
+import { useMayChange } from '@/components/shell/who';
 import { Due } from '@/components/ui/due';
 import { toast } from '@/components/ui/toast';
 import type { Result } from '@/lib/result';
@@ -14,6 +15,7 @@ const LOST: Result = { ok: false, message: 'No connection. Nothing was moved', a
 
 /** Companies as cards in a column for each stage. Drag one, or use its stage list. */
 export function LeadBoard({ leads, today }: { leads: LeadRow[]; today: string }) {
+  const mayChange = useMayChange();
   const [, start] = useTransition();
   const [rows, move] = useOptimistic(leads, (now: LeadRow[], m: { id: string; stage: Stage }) => now.map((l) => (l.id === m.id ? { ...l, stage: m.stage } : l)));
   const [held, setHeld] = useState<string | null>(null);
@@ -54,20 +56,22 @@ export function LeadBoard({ leads, today }: { leads: LeadRow[]; today: string })
             </h2>
             {list.map((l) => (
               <article
-                key={l.id} className="lead-card" draggable data-held={held === l.id ? '' : undefined}
+                key={l.id} className="lead-card" draggable={mayChange} data-held={held === l.id ? '' : undefined}
                 onDragStart={(e) => { e.dataTransfer.setData('text/plain', l.id); e.dataTransfer.effectAllowed = 'move'; setHeld(l.id); }} onDragEnd={() => { setHeld(null); setOver(null); }}
               >
                 <Link href={`/pipeline/${l.id}`} className="block font-semibold leading-snug text-text after:absolute after:inset-0 after:rounded-[13px]" draggable={false}>{l.company}</Link>
                 {!closed && l.next_step && <p className="mt-1 line-clamp-2 text-[0.8125rem] leading-snug">{l.next_step}</p>}
                 <div className="mt-1.5 flex items-center justify-between gap-2">
                   {closed ? <span className="truncate text-[0.8125rem] text-faint">{l.segment}</span> : l.next_date ? <Due day={l.next_date} time={l.next_time} today={today} /> : <span className="text-[0.8125rem] text-faint">No date</span>}
-                  <select
-                    className="relative -mr-1.5 h-8 w-[4.75rem] cursor-pointer appearance-none rounded-full bg-transparent px-2 text-right text-[0.8125rem] font-medium text-faint hover:bg-soft hover:text-text"
-                    value="" aria-label={`Move ${l.company} to another stage`} onChange={(e) => put(l.id, e.target.value as Stage)}
-                  >
-                    <option value="" disabled>Move</option>
-                    {STAGES.filter((s) => s !== l.stage).map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
+                  {mayChange && (
+                    <select
+                      className="relative -mr-1.5 h-8 w-[4.75rem] cursor-pointer appearance-none rounded-full bg-transparent px-2 text-right text-[0.8125rem] font-medium text-faint hover:bg-soft hover:text-text"
+                      value="" aria-label={`Move ${l.company} to another stage`} onChange={(e) => put(l.id, e.target.value as Stage)}
+                    >
+                      <option value="" disabled>Move</option>
+                      {STAGES.filter((s) => s !== l.stage).map((s) => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  )}
                 </div>
               </article>
             ))}

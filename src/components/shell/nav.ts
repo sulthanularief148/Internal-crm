@@ -38,10 +38,19 @@ export const NAV: NavItem[][] = [
   ],
 ];
 
+/** The bar on a phone, with the add button in the middle. */
 export const DOCK: NavItem[] = [
   { href: '/', label: 'Today', icon: House },
   { href: '/pipeline', label: 'Pipeline', icon: Sprout },
   { href: '/money', label: 'Money', icon: IndianRupee, also: ['/partners'] },
+];
+
+/** The same bar for someone who only looks. Partners has the place of the add button. */
+export const DOCK_TO_LOOK: NavItem[] = [
+  { href: '/', label: 'Today', icon: House },
+  { href: '/pipeline', label: 'Pipeline', icon: Sprout },
+  { href: '/money', label: 'Money', icon: IndianRupee },
+  { href: '/partners', label: 'Partners', icon: PieChart },
 ];
 
 export const CALENDAR = CalendarRange;

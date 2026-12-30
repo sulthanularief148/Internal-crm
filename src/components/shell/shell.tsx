@@ -8,7 +8,9 @@ import { signOut } from '@/app/actions';
 import { Mark } from '@/components/mark';
 import { Drawer } from '@/components/ui/drawer';
 import { openAdd, openSearch } from './bus';
-import { DOCK, isHere, NAV, type NavItem } from './nav';
+import { DOCK, DOCK_TO_LOOK, isHere, NAV, type NavItem } from './nav';
+import { ThemeSwitch } from './theme';
+import { useMayChange } from './who';
 
 export type Counts = Partial<Record<NonNullable<NavItem['count']>, number>>;
 
@@ -25,19 +27,18 @@ function Item({ item, path, count, onClick }: { item: NavItem; path: string; cou
 
 export function Rail({ counts, name }: { counts: Counts; name: string }) {
   const path = usePathname();
+  const mayChange = useMayChange();
   return (
-    <nav className="rail on-ink" aria-label="Main">
-      <Link href="/" className="flex items-center gap-2.5 px-6 pb-5 pt-6 font-head text-[1.0625rem] font-semibold tracking-[-0.01em] text-white">
-        <Mark size={30} className="text-[#a66bff]" />
+    <nav className="rail on-frame" aria-label="Main">
+      <Link href="/" className="flex items-center gap-2.5 px-6 pb-5 pt-6 font-head text-[1.0625rem] font-semibold tracking-[-0.01em] text-on-frame">
+        <Mark size={30} className="text-frame-violet" />
         WebFarm
       </Link>
       <div className="px-3">
-        <button type="button" onClick={() => openAdd({ kind: 'menu' })} className="btn btn-main w-full">
-          <Plus /> Add
-        </button>
-        <button type="button" onClick={openSearch} className="nav-item mt-2 w-full">
+        {mayChange && <button type="button" onClick={() => openAdd({ kind: 'menu' })} className="btn btn-main mb-2 w-full"><Plus /> Add</button>}
+        <button type="button" onClick={openSearch} className="nav-item w-full">
           <Search className="h-[18px] w-[18px]" strokeWidth={1.9} /> Search
-          <kbd className="ml-auto rounded-md border border-ink-line px-1.5 font-sans text-[0.6875rem] text-on-ink-2">/</kbd>
+          <kbd className="ml-auto rounded-md border border-frame-line px-1.5 font-sans text-[0.6875rem] text-on-frame-2">/</kbd>
         </button>
       </div>
       <div className="flex flex-1 flex-col gap-4 px-3 py-4">
@@ -47,10 +48,11 @@ export function Rail({ counts, name }: { counts: Counts; name: string }) {
           </div>
         ))}
       </div>
-      <form action={signOut} className="flex items-center gap-2 border-t border-ink-line px-6 py-4 text-sm">
-        <span className="min-w-0 flex-1 truncate text-white">{name}</span>
-        <button type="submit" className="btn btn-icon btn-sm" aria-label="Sign out" title="Sign out"><LogOut /></button>
-      </form>
+      <div className="flex items-center gap-1.5 border-t border-frame-line py-4 pl-6 pr-4 text-sm">
+        <span className="min-w-0 flex-1 truncate text-on-frame">{name}</span>
+        <ThemeSwitch />
+        <form action={signOut} className="contents"><button type="submit" className="btn btn-icon btn-sm" aria-label="Sign out" title="Sign out"><LogOut /></button></form>
+      </div>
     </nav>
   );
 }
@@ -58,7 +60,9 @@ export function Rail({ counts, name }: { counts: Counts; name: string }) {
 /** The bar at the foot of a phone, where a thumb can reach it. */
 export function Dock({ counts, name }: { counts: Counts; name: string }) {
   const path = usePathname();
+  const mayChange = useMayChange();
   const [more, setMore] = useState(false);
+  const pages = mayChange ? DOCK : DOCK_TO_LOOK;
   const waiting = (counts.enquiries ?? 0) + (counts.drafts ?? 0);
   const item = (i: NavItem) => {
     const Icon = i.icon;
@@ -69,15 +73,16 @@ export function Dock({ counts, name }: { counts: Counts; name: string }) {
       </Link>
     );
   };
-  const elsewhere = path !== '/' && !DOCK.some((d) => d.href !== '/' && isHere(path, d));
+  const elsewhere = !pages.some((p) => isHere(path, p));
   return (
-    <nav className="dock on-ink" aria-label="Main">
-      {item(DOCK[0])}
-      {item(DOCK[1])}
-      <button type="button" onClick={() => openAdd({ kind: 'menu' })} className="dock-item" aria-label="Add">
-        <span className="flex h-11 w-14 items-center justify-center rounded-full bg-[#8800fa] text-white"><Plus className="h-6 w-6" strokeWidth={2.2} /></span>
-      </button>
-      {item(DOCK[2])}
+    <nav className="dock on-frame" aria-label="Main">
+      {pages.slice(0, 2).map(item)}
+      {mayChange && (
+        <button type="button" onClick={() => openAdd({ kind: 'menu' })} className="dock-item" aria-label="Add">
+          <span className="flex h-11 w-14 items-center justify-center rounded-full bg-[#8800fa] text-white"><Plus className="h-6 w-6" strokeWidth={2.2} /></span>
+        </button>
+      )}
+      {pages.slice(2).map(item)}
       <button type="button" onClick={() => setMore(true)} className="dock-item relative" aria-current={elsewhere ? 'page' : undefined}>
         <Menu className="h-[22px] w-[22px]" strokeWidth={1.9} />
         More
@@ -91,10 +96,10 @@ export function Dock({ counts, name }: { counts: Counts; name: string }) {
             return (
               <Link
                 key={i.href} href={i.href} onClick={() => setMore(false)} aria-current={isHere(path, i) ? 'page' : undefined}
-                className="flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium text-text hover:bg-soft aria-[current=page]:bg-violet-soft aria-[current=page]:text-violet-text"
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium text-text hover:bg-soft aria-[current=page]:bg-violet-soft aria-[current=page]:text-violet-text max-[374px]:gap-2 max-[374px]:px-2 max-[374px]:text-[0.875rem]"
               >
                 <Icon className="h-5 w-5 flex-none" strokeWidth={1.9} />
-                <span className="truncate">{i.label}</span>
+                <span className="min-w-0 leading-tight">{i.label}</span>
                 {n ? <span className="count">{n}</span> : null}
               </Link>
             );
@@ -111,12 +116,15 @@ export function Dock({ counts, name }: { counts: Counts; name: string }) {
 
 export function TopBar() {
   return (
-    <div className="on-ink flex items-center justify-between bg-ink px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] lg:hidden">
-      <Link href="/" className="flex items-center gap-2 font-head font-semibold text-white">
-        <Mark size={26} className="text-[#a66bff]" />
+    <div className="on-frame flex items-center justify-between bg-frame px-4 pt-[calc(0.625rem+env(safe-area-inset-top))] lg:hidden">
+      <Link href="/" className="flex items-center gap-2 font-head font-semibold text-on-frame">
+        <Mark size={26} className="text-frame-violet" />
         WebFarm
       </Link>
-      <button type="button" className="btn btn-icon !bg-transparent" onClick={openSearch} aria-label="Search"><Search /></button>
+      <div className="-mr-2.5 flex">
+        <ThemeSwitch className="btn btn-icon !bg-transparent" />
+        <button type="button" className="btn btn-icon !bg-transparent" onClick={openSearch} aria-label="Search"><Search /></button>
+      </div>
     </div>
   );
 }

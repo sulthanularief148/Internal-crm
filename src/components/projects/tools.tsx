@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import { removeProject } from '@/app/actions';
 import { WithChoices } from '@/components/forms/parts';
 import { ProjectForm, type ProjectValues } from '@/components/forms/project-form';
+import { useMayChange } from '@/components/shell/who';
 import { ConfirmButton } from '@/components/ui/confirm';
 import { DrawerButton } from '@/components/ui/drawer';
 
 export function EditProject({ project }: { project: ProjectValues }) {
+  if (!useMayChange()) return null;
   return <DrawerButton label="Edit" icon={<PenLine />} title={`Edit ${project.name}`} className="btn">{(close) => <WithChoices>{(choices) => <ProjectForm project={project} choices={choices} onDone={close} />}</WithChoices>}</DrawerButton>;
 }
 

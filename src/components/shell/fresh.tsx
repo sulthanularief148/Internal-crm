@@ -7,7 +7,7 @@ const AWAY_MS = 15_000;
 
 /**
  * Brings the page up to date when someone comes back to it, because Claude or
- * a partner may have changed things meanwhile. Open windows and half-typed text
+ * the owner may have changed things meanwhile. Open windows and half-typed text
  * stay as they are.
  */
 export function FreshOnReturn() {

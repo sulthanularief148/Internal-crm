@@ -63,7 +63,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
       ) : all ? (
         <Empty title="No enquiry matches these filters" action={<Link href="/enquiries" className="btn">Show all enquiries</Link>} />
       ) : (
-        <Empty title="This is where the contact form on the website arrives">When someone sends it, their message shows up here at once, and you get the email as before.</Empty>
+        <Empty title="This is where the contact form on the website arrives">When someone sends it, their message shows up here at once, and an email tells WebFarm about it.</Empty>
       )}
     </Page>
   );

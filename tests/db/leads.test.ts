@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, todayIn } from '@/lib/dates';
 import { historyOf } from '@/server/activity';
-import { createLead, dueLeads, findTwin, getLead, listLeads, logTouch, removeLead, restoreLead, updateLead } from '@/server/leads';
+import { createLead, dueLeads, findTwin, getLead, listLeads, logTouch, removeLead, restoreLead, stageCounts, updateLead } from '@/server/leads';
 import { search } from '@/server/search';
 import { listWeeks, saveWeek } from '@/server/weeks';
 import { claude, f, freshDatabase, owner, partner } from './setup';
@@ -45,14 +45,14 @@ describe('pipeline', () => {
 
   it('changes only what was sent, and writes nothing when nothing changed', async () => {
     const before = (await historyOf('lead', id)).length;
-    await updateLead(partner, id, f({ city: 'Madurai' }, true));
-    await updateLead(partner, id, f({ city: 'Madurai' }, true));
+    await updateLead(owner, id, f({ city: 'Madurai' }, true));
+    await updateLead(owner, id, f({ city: 'Madurai' }, true));
     expect(await getLead(id)).toMatchObject({ city: 'Madurai', phone: '98765 43210' });
     expect((await historyOf('lead', id)).length).toBe(before + 1);
   });
 
   it('ignores fields that are not on the list', async () => {
-    await updateLead(partner, id, f({ deleted_at: 'x', id: 'lead_other', notes: 'ok' }, true));
+    await updateLead(owner, id, f({ deleted_at: 'x', id: 'lead_other', notes: 'ok' }, true));
     expect(await getLead(id)).toMatchObject({ id, deleted_at: null, notes: 'ok' });
   });
 
@@ -89,6 +89,22 @@ describe('pipeline', () => {
     await createLead(owner, f({ company: 'Late Lamps', next_date: addDays(todayIn(), -2) }));
     await createLead(owner, f({ company: 'Done Doors', stage: 'Won', next_date: addDays(todayIn(), -2) }));
     expect((await dueLeads(todayIn())).map((l) => l.company)).toEqual(['Late Lamps']);
+  });
+
+  it('counts the companies at each stage, and which of them wait for a step', async () => {
+    await createLead(owner, f({ company: 'Today Tables', stage: 'Warm', next_date: todayIn() }));
+    await removeLead(owner, await createLead(owner, f({ company: 'Gone Gates', next_date: addDays(todayIn(), -1) })));
+    expect(await stageCounts()).toEqual([
+      { stage: 'New', total: 2, late: 1, today: 0 },
+      { stage: 'Warm', total: 1, late: 0, today: 1 },
+      { stage: 'Contacted', total: 0, late: 0, today: 0 },
+      { stage: 'Replied', total: 0, late: 0, today: 0 },
+      { stage: 'Call booked', total: 0, late: 0, today: 0 },
+      { stage: 'Proposal sent', total: 1, late: 0, today: 0 },
+      // Its old date is still there, but a finished company is never late.
+      { stage: 'Won', total: 1, late: 0, today: 0 },
+      { stage: 'Lost', total: 1, late: 0, today: 0 },
+    ]);
   });
 
   it('puts a set hour and the people who know us first, then strangers for today, then late strangers', async () => {

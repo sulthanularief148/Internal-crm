@@ -32,6 +32,14 @@ async function collect(): Promise<Ready[]> {
 // React runs effects twice while developing, and the box can be emptied once.
 let taking: Promise<Ready[]> | null = null;
 
+/** For someone who only looks: the photo goes nowhere, so the phone does not keep it either. */
+export function NotKept() {
+  useEffect(() => {
+    if ('caches' in window) void caches.delete(BOX);
+  }, []);
+  return <Empty title="The photo was not added">Your login can look at everything. Send the photo to the owner, who can add it.</Empty>;
+}
+
 const KINDS = [
   { value: 'proof', label: 'Proof for an entry', icon: <Link2 /> },
   { value: 'bill', label: 'A new bill', icon: <Receipt /> },

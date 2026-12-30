@@ -10,6 +10,7 @@ import { EditProject, RemoveProject } from '@/components/projects/tools';
 import { AddButton } from '@/components/shell/add-button';
 import { Empty, Page, Part } from '@/components/shell/page';
 import { TaskRow } from '@/components/tasks/task-row';
+import { Facts, type Fact } from '@/components/ui/facts';
 import { longDayLabel, todayIn } from '@/lib/dates';
 import { percentLabel, plainRupees, rupees } from '@/lib/money';
 import { PROJECT_STATUS_LABEL, webLink } from '@/lib/sales';
@@ -42,7 +43,7 @@ export default async function ProjectPage({ params }: Props) {
   const web = webLink(p.url);
   const pct = (bp: number) => (bp ? String(bp / 100) : '');
   const open = m.fee_due - m.fee_booked;
-  const facts: [string, React.ReactNode][] = [
+  const facts: Fact[] = [
     ['Client', p.lead_id ? <Link key="l" href={`/pipeline/${p.lead_id}`} className="link">{p.client ?? 'Open in Pipeline'}</Link> : p.client],
     ['Website', web && <a key="w" href={web} target="_blank" rel="noopener" className="link break-all">{p.url!.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>],
     ['Started', p.started_on && longDayLabel(p.started_on)],
@@ -52,11 +53,11 @@ export default async function ProjectPage({ params }: Props) {
   ];
   return (
     <Page
-      before={<Link href="/projects" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-white"><ArrowLeft className="h-4 w-4" /> Projects</Link>}
+      before={<Link href="/projects" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-on-frame"><ArrowLeft className="h-4 w-4" /> Projects</Link>}
       title={p.name}
       band={
         <div className="-mt-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-on-ink-2">{[p.client, PROJECT_STATUS_LABEL[p.status].toLowerCase(), p.price_paise && `agreed price ${rupees(p.price_paise)}`].filter(Boolean).join(', ')}</p>
+          <p className="text-on-frame-2">{[p.client, PROJECT_STATUS_LABEL[p.status].toLowerCase(), p.price_paise && `agreed price ${rupees(p.price_paise)}`].filter(Boolean).join(', ')}</p>
           <EditProject
             project={{
               id: p.id, name: p.name, client: p.client, status: p.status, lead_id: p.lead_id, price: p.price_paise === null ? '' : plainRupees(p.price_paise), worker_id: p.worker_id, bringer_id: p.bringer_id,
@@ -77,7 +78,7 @@ export default async function ProjectPage({ params }: Props) {
               </span>
             }
           >
-            {entries.rows.length ? <EntryList entries={entries.rows} partners={partners} today={today} /> : <Empty title="No money entries for this project yet">Add what the client pays and every bill that belongs to this project. The fees and what is left for WebFarm follow by themselves.</Empty>}
+            {entries.rows.length ? <EntryList entries={entries.rows} partners={partners} today={today} /> : <Empty title="No money entries for this project yet">What the client pays and every bill for this project stand here. The fees and what is left for WebFarm follow by themselves.</Empty>}
           </Part>
           <Part title="Tasks" aside={<AddButton kind="task" preset={{ project_id: p.id }} className="btn btn-quiet btn-sm"><Plus /> Add task</AddButton>}>
             {tasks.length ? <ul className="board rows">{tasks.map((t) => <TaskRow key={t.id} task={{ ...t, project_name: null }} today={today} />)}</ul> : <p className="text-faint">No tasks for this project.</p>}
@@ -100,9 +101,7 @@ export default async function ProjectPage({ params }: Props) {
             </Part>
           )}
           <Part title="Details">
-            <dl className="board rows">
-              {facts.filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-6 px-4 py-3"><dt className="flex-none text-faint">{k}</dt><dd className="min-w-0 text-right font-medium text-text">{v}</dd></div>)}
-            </dl>
+            <Facts items={facts} />
             {p.notes && <p className="prose-text mt-4">{p.notes}</p>}
           </Part>
           {history.length > 0 && <Part title="What happened"><History items={history} today={today} /></Part>}

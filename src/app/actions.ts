@@ -6,7 +6,7 @@ import { insidePath } from '@/lib/address';
 import { Fields, PanelError } from '@/lib/fields';
 import type { Result } from '@/lib/result';
 import { andList, plural, sentence } from '@/lib/words';
-import { act } from '@/server/act';
+import { act, actForMyself } from '@/server/act';
 import { can } from '@/server/actor';
 import * as blogs from '@/server/blogs';
 import * as enquiries from '@/server/enquiries';
@@ -315,7 +315,7 @@ export async function saveWhoIAm(partnerId: string): Promise<Result> {
 }
 
 export async function changePassword(form: FormData): Promise<Result> {
-  return act(async (_actor, user) => {
+  return actForMyself(async (user) => {
     const next = String(form.get('next') ?? '');
     if (next !== String(form.get('again') ?? '')) throw new PanelError('The two new passwords are not the same', 400, { again: 'Not the same' });
     await startSession(await users.changePassword(user, String(form.get('current') ?? ''), next));
@@ -324,7 +324,7 @@ export async function changePassword(form: FormData): Promise<Result> {
 }
 
 export async function signOutOthers(): Promise<Result> {
-  return act(async (_actor, user) => {
+  return actForMyself(async (user) => {
     await users.signOutEverywhere(user.id);
     await startSession({ ...user, session_v: user.session_v + 1 });
     return 'Signed out on every other device';
