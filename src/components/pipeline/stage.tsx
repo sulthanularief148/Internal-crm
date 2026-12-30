@@ -15,7 +15,7 @@ export const STAGE_MEANS: Record<Stage, string> = {
 /** The leaning stroke that stands for one company, with its stage in words. */
 export function StageTag({ stage, className = '' }: { stage: Stage; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[0.8125rem] font-medium text-body ${className}`}>
+    <span className={`inline-flex items-center gap-2.5 whitespace-nowrap text-[0.8125rem] font-medium text-body ${className}`}>
       <span className="stroke !h-3.5 !w-[3.5px] flex-none" style={{ color: STAGE_COLOR[stage] }} aria-hidden="true" />
       {stage}
     </span>

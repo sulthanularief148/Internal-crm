@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomInt } from 'node:crypto';
+import { dayLabel, timeLabel, todayIn } from '@/lib/dates';
 import { Fields, PanelError } from '@/lib/fields';
 import { budgetOf, ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
 import { changed, must, record, type Actor } from './actor';
@@ -220,7 +221,8 @@ export async function removeEnquiry(actor: Actor, id: number): Promise<void> {
 /**
  * Puts an enquiry into the pipeline as a company, with what they wrote. When
  * we already know them, the enquiry joins that company instead of making a
- * second one, and fills in the details that were still empty.
+ * second one, and fills in the details that were still empty. Either way it is
+ * due today, so that nobody who wrote to us drops out of sight.
  */
 export async function enquiryToPipeline(actor: Actor, id: number): Promise<{ id: string; known: boolean }> {
   const e = await getEnquiry(id);
@@ -236,14 +238,24 @@ export async function enquiryToPipeline(actor: Actor, id: number): Promise<{ id:
     phone: phone.slice(0, 160),
   };
   const wish = [e.service_required, budgetOf(e) && `budget ${budgetOf(e)}`].filter(Boolean).join(', ');
-  const done = () => exec(`UPDATE leads SET status = 'Contacted' WHERE id = ? AND status = 'New'`, [id]).catch(() => undefined);
+  // It is in good hands now, but nobody has contacted them yet.
+  const done = () => exec(`UPDATE leads SET status = 'Qualified' WHERE id = ? AND status = 'New'`, [id]).catch(() => undefined);
+  const today = todayIn();
+  const step = (what: string) => `${e.status === 'New' ? 'Answer' : 'Follow up on'} their ${what}`;
 
   const twin = await findTwin({ company, ...details });
   if (twin) {
     const lead = (await getLead(twin.id))!;
     const empty = Object.entries(details).filter(([k, v]) => v && !lead[k as keyof typeof details]);
     if (empty.length) await updateLead(actor, twin.id, new Fields(Object.fromEntries(empty), { partial: true }));
-    await logTouch(actor, twin.id, new Fields({ kind: 'note', note: `Enquiry from the website: ${wish}.\n${e.description}`.slice(0, 5000) }));
+    const when = lead.next_date && lead.next_date >= today ? `, ${dayLabel(lead.next_date)}${lead.next_time ? ` at ${timeLabel(lead.next_time)}` : ''}` : '';
+    await logTouch(actor, twin.id, new Fields({
+      kind: 'note',
+      note: `Enquiry from the website: ${wish}.\n${e.description}`.slice(0, 5000),
+      next_step: `${step('new enquiry')}${lead.next_step ? `. Then: ${lead.next_step}${when}` : ''}`.slice(0, 2000),
+      next_date: today,
+      ...(['New', 'Won', 'Lost'].includes(lead.stage) ? { stage: 'Warm' } : {}),
+    }));
     await linkEnquiry(twin.id, id);
     await done();
     return { id: twin.id, known: true };
@@ -257,6 +269,8 @@ export async function enquiryToPipeline(actor: Actor, id: number): Promise<{ id:
     offer: wish,
     stage: 'Warm',
     fit: '4',
+    next_step: step('enquiry'),
+    next_date: today,
   });
   const lead = await createLead(actor, input, { enquiry_id: id });
   await done();

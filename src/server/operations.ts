@@ -1,7 +1,8 @@
 import 'server-only';
 import { Fields, PanelError } from '@/lib/fields';
 import { ENTRY_KINDS, partiesOf, partnerId, proofState, PROOF_VALUES } from '@/lib/ledger';
-import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES, websiteFiles } from '@/lib/enquiries';
+import { budgetOf, ENQUIRY_PRIORITIES, ENQUIRY_STATUSES, websiteFiles } from '@/lib/enquiries';
+import { momentLabel } from '@/lib/dates';
 import { toPaise } from '@/lib/money';
 import { CONTACT_RULES, PROJECT_STATUSES, STAGES, TASK_STATUSES, TOUCH_KINDS, TOUCH_RESULTS } from '@/lib/sales';
 import { historyOf, listActivity } from './activity';
@@ -156,15 +157,19 @@ const entryPage = (base: string, no: number) => `${base}/money/${no}`;
 export const OPERATIONS: Operation[] = [
   {
     name: 'today', title: 'What needs attention', reads: true, input: {},
-    description: 'What needs attention now: companies whose next step is late or due, tasks, new enquiries, articles to check, missing proof, partner answers still to come, this week\'s numbers and the money position. Use it for the morning check.',
-    run: async () => {
+    description: 'What needs attention now. Use it for the morning check. new_enquiries: people who wrote on the website and wait for an answer, newest first. to_contact: companies whose next step is for today or late, in the order to work in, the same as on the first screen: a set hour, then open proposals, booked calls, those who wrote to us, others who know us, then strangers. It shows the first 25 of the total, and list_companies with due "today" gives them all. A company only has a contact_rule when there is one. Also tasks, articles to check, missing proof, partner answers still to come, this week\'s numbers and the money position.',
+    run: async (_a, _i, base) => {
       const [t, partners] = await Promise.all([today(), listPartners()]);
       const m = t.money;
+      const owed = (side: 1 | -1) => Object.fromEntries(partners.map((p) => [p.name, r(side * (m.balances[p.id] ?? 0))] as const).filter(([, amount]) => amount > 0));
       return {
-        date: t.day, late: t.late.map(leadOut), due_today: t.now.map(leadOut), next_days: t.soon.slice(0, 15).map(leadOut), tasks: t.tasks.map(taskOut),
+        date: t.day,
+        new_enquiries: { total: t.waiting.enquiries, first: t.enquiries.map((e) => tidy({ id: e.id, name: e.name, company: e.company_name, wants: e.service_required, budget: budgetOf(e), sent: momentLabel(e.created_at), page: `${base}/enquiries/${e.id}` })) },
+        to_contact: { total: t.due.length, late: t.due.filter((l) => l.next_date! < t.day).length, first: t.due.slice(0, 25).map(leadOut) },
+        next_days: t.soon.slice(0, 15).map(leadOut), tasks: t.tasks.map(taskOut),
         week: { starts: t.week.week, ...pickWeek(t.week), targets: t.targets },
-        money: { received: r(m.received), spent: r(m.spent), result: r(m.result), webfarm_owes: Object.fromEntries(partners.map((p) => [p.name, r(m.balances[p.id] ?? 0)])) },
-        waiting: { new_enquiries: t.waiting.enquiries, articles_to_check: t.waiting.drafts, entries_without_full_proof: t.waiting.proof, partner_questions: t.waiting.votes.map((v) => ({ question: v.title, waiting_for: v.names })) },
+        money: { received: r(m.received), spent: r(m.spent), result: r(m.result), webfarm_owes: owed(1), owes_webfarm: owed(-1) },
+        waiting: { articles_to_check: t.waiting.drafts, entries_without_full_proof: t.waiting.proof, partner_questions: t.waiting.votes.map((v) => ({ question: v.title, waiting_for: v.names })) },
       };
     },
   },
@@ -177,7 +182,7 @@ export const OPERATIONS: Operation[] = [
   // ── Sales pipeline ────────────────────────────────────────────
   {
     name: 'list_companies', title: 'List companies in the pipeline', reads: true,
-    description: 'Companies in the sales pipeline, those due today first, then the late ones with the best chance.',
+    description: 'Companies in the sales pipeline, in the order to work in: those due now with the best chances first, then day by day, then those without a date.',
     input: {
       text: text('Words from the name, city, website or notes, or a phone number'), stage: text(`One or more of ${STAGES.join(', ')}, separated by commas`), group: text(), owner: text(),
       due: pick(['late', 'today', 'week', 'none'], 'late, today (with late ones), week, or none for companies without a next step'), limit: whole('Up to 200, default 50'), offset: whole('Skip this many'),
@@ -260,12 +265,12 @@ export const OPERATIONS: Operation[] = [
   // ── Money ─────────────────────────────────────────────────────
   {
     name: 'money_summary', title: 'Money position', reads: true, input: {},
-    description: 'Totals worked out from every entry: taken in, spent, what WebFarm owes each partner (below zero means the partner owes WebFarm), profit shares, capital, spending by category, money by month and how much proof is missing.',
+    description: 'Totals worked out from every entry: taken in, spent, what WebFarm owes each partner and what a partner owes WebFarm, profit shares, capital, spending by category, money by month and how much proof is missing.',
     run: async () => {
       const [m, partners, c] = await Promise.all([moneySummary(), listPartners(), moneyChoices()]);
       return {
         received: r(m.received), spent: r(m.spent), result: r(m.result), bank: r(m.bank),
-        partners: partners.map((p) => ({ name: p.name, full_name: p.full_name, share_percent: p.share_bp / 100, webfarm_owes: r(m.balances[p.id] ?? 0), capital_agreed: r(p.capital_paise), capital_paid: r(m.capital[p.id] ?? 0) })),
+        partners: partners.map((p) => ({ name: p.name, full_name: p.full_name, share_percent: p.share_bp / 100, webfarm_owes: r(Math.max(0, m.balances[p.id] ?? 0)), owes_webfarm: r(Math.max(0, -(m.balances[p.id] ?? 0))), capital_agreed: r(p.capital_paise), capital_paid: r(m.capital[p.id] ?? 0) })),
         spending: m.categories.map((x) => ({ category: x.name, amount: r(x.amount), entries: x.count })), months: m.months.map((x) => ({ month: x.month, in: r(x.in), out: r(x.out) })),
         without_date: { in: r(m.undated.in), out: r(m.undated.out) }, proof: m.proof, categories_in_use: c.categories,
       };
@@ -433,7 +438,7 @@ export const OPERATIONS: Operation[] = [
   },
   {
     name: 'enquiry_to_pipeline', title: 'Move an enquiry to the pipeline', reads: false, required: ['id'], input: { id: whole('Enquiry id') },
-    description: 'Adds the company behind an enquiry to the sales pipeline, with the contact details filled in. When the company is already there, the enquiry is noted with it.',
+    description: 'Adds the company behind an enquiry to the sales pipeline, with the contact details filled in and answering them as the next step for today. When the company is already there, the enquiry is noted with it. After they were answered, use log_contact.',
     run: async (a, i, base) => {
       const { id, known } = await enquiryToPipeline(a, num(i.id) ?? 0);
       return { saved: true, id, page: `${base}/pipeline/${id}`, ...(known ? { note: 'This company was already in the pipeline. The enquiry is noted there.' } : {}) };
@@ -442,7 +447,7 @@ export const OPERATIONS: Operation[] = [
   {
     name: 'history', title: 'What changed', reads: true, input: { text: text(), who: text('A name, or "claude"'), limit: whole('Up to 100, default 30') },
     description: 'Who changed what in the panel, newest first.',
-    run: async (_a, i) => (await listActivity({ q: str(i.text), who: str(i.who), limit: Math.min(num(i.limit) ?? 30, 100) })).map((h) => ({ at: h.at, by: h.actor, what: h.summary })),
+    run: async (_a, i) => (await listActivity({ q: str(i.text), who: str(i.who), limit: Math.min(num(i.limit) ?? 30, 100) })).map((h) => tidy({ at: h.at, by: h.actor, what: h.summary, about: h.about })),
   },
   {
     name: 'import_link', title: 'Bring in the old records', reads: false, input: {},

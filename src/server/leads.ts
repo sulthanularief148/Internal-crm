@@ -64,13 +64,18 @@ export interface LeadFilter {
 
 const OPEN = `stage IN (${OPEN_STAGES.map((s) => `'${s}'`).join(', ')})`;
 
+/** The open proposal, the booked call, those who wrote to us, others who know us, and strangers last. */
+const CLOSENESS = `CASE WHEN stage = 'Proposal sent' THEN 1 WHEN stage = 'Call booked' THEN 2 WHEN stage = 'Replied' OR enquiry_id IS NOT NULL THEN 3
+  WHEN stage IN ('Contacted', 'Warm') THEN 4 ELSE 5 END`;
+
 /**
- * The order to work in: today first, then the late ones, then each day that is coming, then those without a date.
- * Inside each, a set time comes first, then companies that have answered, then the best fit.
+ * The order to work in: what is due now, then each day that is coming, then those without a date.
+ * Inside each, a set hour comes first, then the companies closest to us. Among equals, today comes
+ * before what is late, and the best fit before the rest. The hour of a day that is over counts no more.
  */
-const WORK_ORDER = `CASE WHEN next_date = ? THEN 0 WHEN next_date < ? THEN 1 WHEN next_date > ? THEN 2 ELSE 3 END, IF(next_date > ?, next_date, NULL),
-  next_time IS NULL, next_time, FIELD(stage, 'Replied', 'Call booked', 'Proposal sent') DESC, fit DESC, next_date, company`;
-const workOrder = (): Param[] => Array<string>(4).fill(todayIn());
+const WORK_ORDER = `CASE WHEN next_date <= ? THEN 0 WHEN next_date > ? THEN 1 ELSE 2 END, IF(next_date > ?, next_date, NULL),
+  IF(next_date >= ? AND next_time IS NOT NULL, next_time, '99'), ${CLOSENESS}, next_date = ? DESC, fit DESC, next_date, company`;
+const workOrder = (): Param[] => Array<string>(5).fill(todayIn());
 
 function where(f: LeadFilter): { sql: string; params: Param[] } {
   const parts = ['deleted_at IS NULL'];
@@ -353,7 +358,7 @@ export async function leadChoices(): Promise<{ segments: string[]; owners: strin
   return { segments: pick('s'), owners: pick('o') };
 }
 
-/** Companies whose next step is due by the given day, the oldest first. */
+/** Companies whose next step is due by the given day, in the order to work in. */
 export async function dueLeads(until: string, limit = 100): Promise<LeadRow[]> {
   if (!isDay(until)) throw new PanelError('That is not a day');
   return query<LeadRow>(

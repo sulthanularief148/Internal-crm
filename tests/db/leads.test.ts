@@ -91,18 +91,22 @@ describe('pipeline', () => {
     expect((await dueLeads(todayIn())).map((l) => l.company)).toEqual(['Late Lamps']);
   });
 
-  it('puts what is for today first, then the late ones with the best chance', async () => {
+  it('puts a set hour and the people who know us first, then strangers for today, then late strangers', async () => {
     const day = (n: number) => addDays(todayIn(), n);
     const rows: [string, number | null, number, string, string?][] = [
-      ['Sort old and cold', -20, 2, 'New'], ['Sort late proposal', -1, 3, 'Proposal sent'], ['Sort late best', -5, 5, 'Contacted'], ['Sort today', 0, 3, 'New'],
+      ['Sort old and cold', -20, 2, 'New'], ['Sort late proposal', -1, 3, 'Proposal sent'], ['Sort late past client', -9, 5, 'Warm'], ['Sort today', 0, 5, 'New'], ['Sort late best', -5, 5, 'New'],
       ['Sort today at 11', 0, 1, 'New', '11:00'], ['Sort next week', 6, 5, 'Replied'], ['Sort tomorrow', 1, 1, 'New'], ['Sort no date', null, 5, 'Replied'], ['Sort won', 0, 5, 'Won'],
+      ['Sort answered', 0, 2, 'Replied'], ['Sort call booked', -2, 1, 'Call booked'], ['Sort messaged', 0, 4, 'Contacted'], ['Sort wrote to us', 0, 3, 'Warm'], ['Sort missed hour', -1, 1, 'New', '09:00'],
     ];
     for (const [company, n, fit, stage, next_time] of rows) {
-      await createLead(owner, f({ company, fit: String(fit), stage, ...(n === null ? {} : { next_date: day(n) }), ...(next_time ? { next_time } : {}) }));
+      await createLead(owner, f({ company, fit: String(fit), stage, ...(n === null ? {} : { next_date: day(n) }), ...(next_time ? { next_time } : {}) }), company === 'Sort wrote to us' ? { enquiry_id: 7 } : {});
     }
-    const best = ['Sort today at 11', 'Sort today', 'Sort late proposal', 'Sort late best', 'Sort old and cold', 'Sort tomorrow', 'Sort next week'];
-    expect((await listLeads({ q: 'sort' })).rows.map((l) => l.company)).toEqual([...best, 'Sort no date', 'Sort won']);
-    expect((await dueLeads(day(6))).map((l) => l.company).filter((c) => c.startsWith('Sort'))).toEqual(best);
+    const due = [
+      'Sort today at 11', 'Sort late proposal', 'Sort call booked', 'Sort wrote to us', 'Sort answered', 'Sort messaged', 'Sort late past client', 'Sort today', 'Sort late best', 'Sort old and cold', 'Sort missed hour',
+    ];
+    const coming = ['Sort tomorrow', 'Sort next week'];
+    expect((await listLeads({ q: 'sort' })).rows.map((l) => l.company)).toEqual([...due, ...coming, 'Sort no date', 'Sort won']);
+    expect((await dueLeads(day(6))).map((l) => l.company).filter((c) => c.startsWith('Sort'))).toEqual([...due, ...coming]);
   });
 
   it('lets only the owner remove a company, and bring it back', async () => {

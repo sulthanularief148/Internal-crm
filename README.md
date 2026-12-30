@@ -16,7 +16,7 @@ It is an internal tool. There is no signup and no public page, and `robots.ts` k
 
 | Page | What it answers |
 | --- | --- |
-| **Today** | Who to contact now, what is late, this week against its targets, the money position, and what waits for an answer |
+| **Today** | Who just wrote and who to contact now, best chances first, then this week against its targets, the money position, and what waits for an answer |
 | **Pipeline** | Every company by stage, with its next step, history and contact rules |
 | **Money** | Money in and out, spending by category, what the business owes each partner, and which bills still need proof |
 | **Receipts** | Every bill and payment screenshot, beside the entry it proves |
