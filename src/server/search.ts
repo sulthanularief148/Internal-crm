@@ -1,5 +1,6 @@
 import 'server-only';
 import { query } from './db';
+import { ENQUIRY_NUMBER } from './enquiries';
 import { matching } from './matching';
 
 export interface Hit {
@@ -26,9 +27,9 @@ export async function search(text: string, limit = 8): Promise<Hit[]> {
     run('no id, what title, CONCAT(\'₹\', FORMAT(amount / 100, 2)) detail', 'wf_entries', ['what', 'supplier', 'category', 'ref', 'note'], 'cancelled_at IS NULL', 'no DESC', { amount: 'amount' }),
     run('id, title, CONCAT_WS(\', \', agent, due) detail', 'wf_tasks', ['title', 'agent', 'who', 'result'], 'deleted_at IS NULL', 'updated_at DESC'),
     run('id, name title, client detail', 'wf_projects', ['name', 'client', 'notes'], 'deleted_at IS NULL', 'updated_at DESC'),
-    run('id, COALESCE(NULLIF(company_name, \'\'), name) title, CONCAT_WS(\', \', name, service_required) detail', 'leads', ['name', 'company_name', 'email', 'phone', 'service_required', 'lead_id'], '1 = 1', 'created_at DESC', { phone: 'phone' }),
+    run('id, COALESCE(NULLIF(company_name, \'\'), name) title, CONCAT_WS(\', \', name, service_required) detail', 'leads', ['name', 'company_name', 'email', 'phone', 'service_required', ENQUIRY_NUMBER], '1 = 1', 'created_at DESC', { phone: 'phone' }),
     run('id, title, category detail', 'blogs', ['title', 'summary'], '1 = 1', 'created_at DESC'),
-    run('id, COALESCE(name, email) title, email detail', 'subscribers', ['name', 'email'], '1 = 1', 'created_at DESC'),
+    run('id, COALESCE(NULLIF(name, \'\'), email) title, email detail', 'subscribers', ['name', 'email'], '1 = 1', 'created_at DESC'),
   ]);
 
   const hits = (type: Hit['type'], rows: Row[], href: (r: Row) => string): Hit[] =>

@@ -59,67 +59,64 @@ const WEBSITE_TABLES = [
   )`,
   `CREATE TABLE IF NOT EXISTS leads (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    lead_id VARCHAR(64) NOT NULL UNIQUE,
-    organization_id INT NOT NULL DEFAULT 1,
+    lead_id VARCHAR(64) NULL,
     name VARCHAR(255) NOT NULL,
     company_name VARCHAR(255) NULL,
     job_title VARCHAR(255) NULL,
     email VARCHAR(255) NOT NULL,
-    phone VARCHAR(100) NULL,
+    phone VARCHAR(50) NULL,
     country_code VARCHAR(10) NULL,
     country VARCHAR(100) NULL,
     state VARCHAR(100) NULL,
     city VARCHAR(100) NULL,
     service_required VARCHAR(255) NOT NULL,
-    industry VARCHAR(150) NULL,
-    company_size VARCHAR(50) NULL,
+    industry VARCHAR(255) NULL,
+    company_size VARCHAR(100) NULL,
     description TEXT NOT NULL,
     required_features TEXT NULL,
     existing_website VARCHAR(255) NULL,
     preferred_technology VARCHAR(255) NULL,
     preferred_timeline VARCHAR(100) NULL,
     contact_preference VARCHAR(100) NULL,
-    budget VARCHAR(100) NOT NULL,
+    budget VARCHAR(100) NULL,
     document_url VARCHAR(500) NULL,
     images_url VARCHAR(500) NULL,
     wireframes_url VARCHAR(500) NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'New',
-    priority VARCHAR(50) NOT NULL DEFAULT 'Medium',
-    assigned_executive VARCHAR(150) NOT NULL DEFAULT 'Unassigned',
+    status VARCHAR(50) NULL DEFAULT 'New',
+    priority VARCHAR(50) NULL DEFAULT 'Medium',
+    assigned_executive VARCHAR(255) NULL DEFAULT 'Unassigned',
     internal_notes TEXT NULL,
     reminders TEXT NULL,
-    activity_history LONGTEXT NULL,
+    activity_history TEXT NULL,
     user_country VARCHAR(100) NULL,
-    browser VARCHAR(150) NULL,
-    device VARCHAR(150) NULL,
-    utm_source VARCHAR(150) NULL,
-    utm_medium VARCHAR(150) NULL,
-    utm_campaign VARCHAR(150) NULL,
-    utm_term VARCHAR(150) NULL,
-    utm_content VARCHAR(150) NULL,
+    browser VARCHAR(255) NULL,
+    device VARCHAR(100) NULL,
+    utm_source VARCHAR(100) NULL,
+    utm_medium VARCHAR(100) NULL,
+    utm_campaign VARCHAR(100) NULL,
+    utm_term VARCHAR(100) NULL,
+    utm_content VARCHAR(100) NULL,
     referral_source VARCHAR(255) NULL,
-    ip_address VARCHAR(64) NULL,
-    created_at VARCHAR(50) NOT NULL,
-    INDEX idx_leads_org (organization_id),
-    INDEX idx_leads_email (email),
-    INDEX idx_leads_status (status),
-    INDEX idx_leads_created (created_at)
+    ip_address VARCHAR(100) NULL,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    tenant_id INT NULL,
+    UNIQUE KEY lead_id (lead_id)
   )`,
   `CREATE TABLE IF NOT EXISTS subscribers (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    subscriber_id VARCHAR(64) NOT NULL UNIQUE,
-    organization_id INT NOT NULL DEFAULT 1,
+    subscriber_id VARCHAR(64) NULL,
     name VARCHAR(255) NULL,
     email VARCHAR(255) NOT NULL,
-    gdpr_consent TINYINT(1) NOT NULL DEFAULT 0,
-    double_opt_in TINYINT(1) NOT NULL DEFAULT 0,
+    gdpr_consent TINYINT NULL DEFAULT 1,
+    double_opt_in TINYINT NULL DEFAULT 0,
     opt_in_token VARCHAR(128) NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'Pending',
-    created_at VARCHAR(50) NOT NULL,
-    UNIQUE INDEX idx_sub_email (email),
-    INDEX idx_sub_org (organization_id),
-    INDEX idx_sub_token (opt_in_token),
-    INDEX idx_sub_status (status)
+    status VARCHAR(50) NULL DEFAULT 'Pending',
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+    tenant_id INT NULL,
+    verify_token VARCHAR(255) NULL,
+    subscribed_at VARCHAR(50) NULL,
+    UNIQUE KEY subscriber_id (subscriber_id),
+    UNIQUE KEY email (email)
   )`,
 ];
 
@@ -369,8 +366,25 @@ const PANEL_TABLES = [
   ) ${TABLE}`,
 ];
 
+/**
+ * The website never calls the panel. It saves enquiries and newsletter
+ * sign-ups into these two tables by itself, without a number, and a sign-up
+ * without a name but with two columns of its own. A table that refuses that
+ * loses the message: the website then keeps it in a file nobody reads.
+ */
+const FIT_THE_WEBSITE = [
+  'ALTER TABLE leads MODIFY lead_id VARCHAR(64) NULL',
+  `UPDATE leads SET lead_id = NULL WHERE lead_id = ''`,
+  'ALTER TABLE subscribers MODIFY subscriber_id VARCHAR(64) NULL, MODIFY name VARCHAR(255) NULL',
+  'ALTER TABLE subscribers ADD COLUMN verify_token VARCHAR(255) NULL',
+  'ALTER TABLE subscribers ADD COLUMN subscribed_at VARCHAR(50) NULL',
+  `UPDATE subscribers SET subscriber_id = NULL WHERE subscriber_id = ''`,
+];
+
+/** Each step has to be harmless when it runs twice, because two servers may start at once. */
 export const SCHEMA_STEPS: { version: number; statements: string[] }[] = [
   { version: 1, statements: [...WEBSITE_TABLES, ...PANEL_TABLES] },
+  { version: 2, statements: FIT_THE_WEBSITE },
 ];
 
 export const SCHEMA_VERSION = SCHEMA_STEPS[SCHEMA_STEPS.length - 1].version;

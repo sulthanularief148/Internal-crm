@@ -1,7 +1,7 @@
 import 'server-only';
 import { Fields, PanelError } from '@/lib/fields';
 import { ENTRY_KINDS, partiesOf, partnerId, proofState, PROOF_VALUES } from '@/lib/ledger';
-import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
+import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES, websiteFiles } from '@/lib/enquiries';
 import { toPaise } from '@/lib/money';
 import { CONTACT_RULES, PROJECT_STATUSES, STAGES, TASK_STATUSES, TOUCH_KINDS, TOUCH_RESULTS } from '@/lib/sales';
 import { historyOf, listActivity } from './activity';
@@ -416,9 +416,9 @@ export const OPERATIONS: Operation[] = [
     run: async (_a, i, base) => {
       const e = await getEnquiry(num(i.id) ?? 0);
       if (!e) throw new PanelError('That enquiry was not found', 404);
-      const { files, internal_notes, activity_history: _h, ...rest } = e;
-      void _h;
-      return { ...tidy(rest), files: files.map((f) => f.title), notes: readNotes(internal_notes), page: `${base}/enquiries/${e.id}` };
+      const { files, internal_notes, activity_history: _h, document_url: _d, images_url: _i, wireframes_url: _w, ...rest } = e;
+      void [_h, _d, _i, _w];
+      return { ...tidy(rest), files: [...files.map((f) => f.title), ...websiteFiles(e).map((f) => f.url)], notes: readNotes(internal_notes), page: `${base}/enquiries/${e.id}` };
     },
   },
   {

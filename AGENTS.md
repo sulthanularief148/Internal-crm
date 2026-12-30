@@ -15,6 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Money** is whole paise in a double-entry book (`src/lib/ledger.ts`). Work totals out from the entries. Never store a balance.
 - **Days** are `YYYY-MM-DD` in India time and moments are UTC ISO text (`src/lib/dates.ts`).
 - **The website's addresses** (`/api/inquiries`, `/api/subscribers`, `/api/blogs`) and tables must keep their answers and shape. `tests/routes/website.test.ts` holds them.
+- **The website saves by itself.** It writes enquiries and sign-ups straight into `leads` and `subscribers`, without a number, and reads `blogs`. Nothing it leaves out may become compulsory, or its visitors' messages are lost. `tests/db/website-tables.test.ts` runs its own statements.
+- **Tables** change only by a new step in `src/server/schema.ts`, safe to run twice. A preview shares the live database, so it never runs a step on tables that exist: code has to read them as they were, too.
 - **Words on screen** are plain sentences in simple English. No capitals for labels, no jargon, no dashes between clauses.
 - **This repository can be read by others.** No real names of clients, amounts, phone numbers, bills or keys, in code, tests or commit messages. Sample data is invented (`scripts/sample-data.mjs`).
 - Before a change is done: `npm run typecheck`, `npm run lint`, `npm test`, and look at the page on a phone width in both themes.

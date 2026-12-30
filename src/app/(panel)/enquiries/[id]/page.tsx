@@ -2,13 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ArrowLeft, Mail, MapPin, Phone, Sprout } from 'lucide-react';
+import { ArrowLeft, Mail, MapPin, Paperclip, Phone, Sprout } from 'lucide-react';
 import { PriorityChip, StatusChip } from '@/components/enquiries/chips';
 import { AddNote, EnquiryState, RemoveEnquiry, ToPipeline } from '@/components/enquiries/tools';
 import { Slip } from '@/components/files/slip';
 import { History } from '@/components/history';
 import { Page, Part } from '@/components/shell/page';
 import { agoLabel, momentLabel, todayIn } from '@/lib/dates';
+import { budgetOf, websiteFiles } from '@/lib/enquiries';
 import { phoneLinks, webLink } from '@/lib/sales';
 import { historyOf } from '@/server/activity';
 import { can } from '@/server/actor';
@@ -33,10 +34,11 @@ export default async function EnquiryPage({ params }: Props) {
   const place = [e.city, e.state, e.country].filter(Boolean).join(', ');
   const web = webLink(e.existing_website);
   const notes = readNotes(e.internal_notes);
-  const lost = [e.document_url, e.images_url, e.wireframes_url].some((u) => u && !u.startsWith('/files/'));
+  const onWebsite = websiteFiles(e);
+  const budget = budgetOf(e);
   const came = [e.utm_source && `${e.utm_source}${e.utm_medium ? ` (${e.utm_medium})` : ''}`, e.utm_campaign, e.referral_source].filter(Boolean).join(', ');
   const facts: [string, React.ReactNode][] = [
-    ['Service', e.service_required], ['Budget', e.budget], ['Timeline', e.preferred_timeline], ['Industry', e.industry], ['Company size', e.company_size], ['Technology', e.preferred_technology],
+    ['Service', e.service_required], ['Budget', budget], ['Timeline', e.preferred_timeline], ['Industry', e.industry], ['Company size', e.company_size], ['Technology', e.preferred_technology],
     ['Website now', web ? <a key="w" href={web} target="_blank" rel="noopener nofollow" className="link break-all">{e.existing_website!.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a> : e.existing_website],
     ['Prefers', e.contact_preference], ['Came from', came], ['Sent with', [e.device, e.browser, e.user_country].filter(Boolean).join(', ')], ['Number', e.lead_id],
   ];
@@ -55,7 +57,7 @@ export default async function EnquiryPage({ params }: Props) {
       before={<Link href="/enquiries" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-white"><ArrowLeft className="h-4 w-4" /> Enquiries</Link>}
       title={e.company_name && e.company_name !== e.name ? `${e.name}, ${e.company_name}` : e.name}
       actions={e.pipeline_id ? <Link href={`/pipeline/${e.pipeline_id}`} className="btn"><Sprout /> Open in the pipeline</Link> : <ToPipeline id={e.id} />}
-      band={<p className="-mt-3 text-on-ink-2">{[e.job_title, e.service_required, e.budget && `budget ${e.budget}`, `sent ${agoLabel(e.created_at)}`].filter(Boolean).join(', ')}</p>}
+      band={<p className="-mt-3 text-on-ink-2">{[e.job_title, e.service_required, budget && `budget ${budget}`, `sent ${agoLabel(e.created_at)}`].filter(Boolean).join(', ')}</p>}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-10">
@@ -65,10 +67,17 @@ export default async function EnquiryPage({ params }: Props) {
           </Part>
           {/* On a phone, calling them comes before reading on. */}
           <div className="xl:hidden">{contact}</div>
-          {(e.files.length > 0 || lost) && (
+          {(e.files.length > 0 || onWebsite.length > 0) && (
             <Part title="Files they sent">
               {e.files.length > 0 && <div className="flex flex-wrap gap-4">{e.files.map((f, i) => <figure key={f.id} className="w-24"><Slip files={e.files} at={i} className="!h-[124px] !w-24" /><figcaption className="mt-1.5 line-clamp-2 break-words text-[0.8125rem] text-faint">{f.name}</figcaption></figure>)}</div>}
-              {lost && !e.files.length && <p className="note">They added a file, but the old panel did not keep it. Ask them to send it again.</p>}
+              {onWebsite.length > 0 && (
+                <>
+                  <ul className="board rows">
+                    {onWebsite.map((f) => <Way key={f.url} icon={<Paperclip />}><a href={f.url} target="_blank" rel="noopener" className="link break-all">{f.name}</a></Way>)}
+                  </ul>
+                  <p className="mt-2 text-sm text-faint">The website keeps these itself. If one does not open, ask them to send it again.</p>
+                </>
+              )}
             </Part>
           )}
           <Part title="Notes">
