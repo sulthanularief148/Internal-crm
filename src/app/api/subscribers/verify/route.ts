@@ -1,103 +1,38 @@
-import { NextResponse } from 'next/server';
-import { verifySubscriber } from '@/lib/db';
-import { sendWelcomeNewsletterEmail } from '@/lib/mail';
-import { requireAuth, unauthorizedResponse } from "@/lib/auth";
+import { PanelError } from '@/lib/fields';
+import { safe, sendWelcome } from '@/server/mail';
+import { verifySubscriber } from '@/server/subscribers';
+import { later, limitVisitor } from '@/server/visitors';
 
-export async function GET(req: Request) {
-    const auth = await requireAuth(req);
-    if (!auth) return unauthorizedResponse();
+const SITE = 'https://webfarmtech.com';
+
+/** A small page of its own, because the reader has never seen the panel. */
+function show(status: number, title: string, text: string): Response {
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${title}</title><style>
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;background:#120d20;font:400 17px/1.55 Inter,system-ui,sans-serif;color:#4f4866}
+h1{margin:0 24px 28px;max-width:16ch;font:600 34px/1.12 "Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.03em;color:#fff}
+main{padding:32px 24px 56px;background:#fbfaff;border-radius:28px 28px 0 0}p{margin:0 0 26px;max-width:46ch}
+a{display:inline-block;padding:13px 26px;border-radius:99px;background:#8800fa;color:#fff;font-weight:600;text-decoration:none}a:focus-visible{outline:3px solid #120d20;outline-offset:3px}
+@media(min-width:720px){body{justify-content:center}h1,main{width:min(560px,100%);margin-inline:auto;box-sizing:border-box}h1{padding:0 40px;max-width:none}main{border-radius:28px;padding:36px 40px 44px}}
+</style></head><body><h1>${title}</h1><main><p>${text}</p><a href="${SITE}">Open webfarmtech.com</a></main></body></html>`,
+    { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
+  );
+}
+
+/** The link in the confirmation email. */
+export async function GET(req: Request): Promise<Response> {
   try {
-    const { searchParams } = new URL(req.url);
-    const token = searchParams.get('token');
-
-    if (!token) {
-      return new Response(
-        `<html>
-          <head>
-            <title>Verification Error - WebFarm Technovate</title>
-            <style>
-              body { font-family: -apple-system, sans-serif; background: #050816; color: white; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-              .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 400px; }
-              h1 { color: #ef4444; margin-top: 0; }
-              p { color: #94a3b8; font-size: 14px; line-height: 1.6; }
-              a { display: inline-block; margin-top: 20px; background: #2563eb; color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 14px; }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <h1>Invalid Token</h1>
-              <p>The subscription verification token is missing or has expired.</p>
-              <a href="/">Go to Home</a>
-            </div>
-          </body>
-        </html>`,
-        { headers: { 'Content-Type': 'text/html' } }
-      );
-    }
-
-    const result = await verifySubscriber(token);
-
-    if (result.success && result.subscriber) {
-      // Send welcome email
-      await sendWelcomeNewsletterEmail({
-        subscriber_id: result.subscriber.subscriber_id,
-        name: result.subscriber.name,
-        email: result.subscriber.email
-      });
-
-      return new Response(
-        `<html>
-          <head>
-            <title>Subscription Verified - WebFarm Technovate</title>
-            <style>
-              body { font-family: -apple-system, sans-serif; background: #ffffff; color: #0f172a; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-              .card { background: #ffffff; border: 1px solid rgba(0,0,0,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.05); max-width: 400px; }
-              h1 { color: #22c55e; margin-top: 0; }
-              p { color: #475569; font-size: 15px; line-height: 1.6; }
-              .id { font-family: monospace; background: #f1f5f9; padding: 8px 12px; border-radius: 6px; font-weight: bold; color: #2563eb; display: inline-block; margin: 10px 0; }
-              a { display: inline-block; margin-top: 20px; background: linear-gradient(135deg, #2563eb 0%, #8b5cf6 100%); color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 14px; box-shadow: 0 4px 12px rgba(37,99,235,0.2); }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <h1>Subscription Verified!</h1>
-              <p>Thank you for subscribing to WebFarm Technovate newsletter. Welcome to our community.</p>
-              <div>Subscriber ID:</div>
-              <div class="id">${result.subscriber.subscriber_id}</div>
-              <br/>
-              <a href="/">Return to WebFarm</a>
-            </div>
-          </body>
-        </html>`,
-        { headers: { 'Content-Type': 'text/html' } }
-      );
-    } else {
-      return new Response(
-        `<html>
-          <head>
-            <title>Verification Error - WebFarm Technovate</title>
-            <style>
-              body { font-family: -apple-system, sans-serif; background: #050816; color: white; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-              .card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 400px; }
-              h1 { color: #ef4444; margin-top: 0; }
-              p { color: #94a3b8; font-size: 14px; line-height: 1.6; }
-              a { display: inline-block; margin-top: 20px; background: #2563eb; color: white; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; font-size: 14px; }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <h1>Verification Failed</h1>
-              <p>${(result as any).reason || 'Verification token is invalid or has already been used.'}</p>
-              <a href="/">Go to Home</a>
-            </div>
-          </body>
-        </html>`,
-        { headers: { 'Content-Type': 'text/html' } }
-      );
-    }
-
+    await limitVisitor(req, 'verify', 'Too many tries. Wait 15 minutes and open the link again.');
+    const found = await verifySubscriber(new URL(req.url).searchParams.get('token') ?? '');
+    if (!found) return show(404, 'This link does not work', 'It may be cut short or no longer valid. Sign up again on the website to get a new one.');
+    const { state, subscriber: s } = found;
+    if (state === 'again') return show(200, 'You are already subscribed', 'This address was confirmed before, so there is nothing left to do.');
+    later(`Welcome email for ${s.subscriber_id}`, () => sendWelcome({ subscriber_id: s.subscriber_id, name: s.name ?? '', email: s.email }));
+    return show(200, 'You are subscribed', `Thank you${s.name ? `, ${safe(s.name)}` : ''}. Our next newsletter comes to your inbox.`);
   } catch (err) {
-    console.error('❌ Error handling GET /api/subscribers/verify:', err);
-    return new Response('Internal Server Error', { status: 500 });
+    if (err instanceof PanelError) return show(err.status, 'Please wait a moment', safe(err.message));
+    console.error('GET /api/subscribers/verify failed:', err);
+    return show(500, 'That did not work', 'Something is wrong on our side. Open the link again in a few minutes.');
   }
 }

@@ -1,8 +1,8 @@
-# WebFarm Internal CRM
+# WebFarm Panel
 
-**Live:** [admin.webfarmtech.com](https://admin.webfarmtech.com) (admin login required)
+**Live:** [admin.webfarmtech.com](https://admin.webfarmtech.com) (login required)
 
-**The private admin console behind webfarmtech.com: lead pipeline, newsletter subscribers and blog publishing in one Next.js app.**
+**One private panel to run a small partnership: the sales pipeline, the money book with a photo of every bill, partner balances and profit shares, client projects, tasks, website enquiries and the blog. Claude can keep it up to date from a chat.**
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -10,193 +10,171 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-mysql2-4479A1?logo=mysql&logoColor=white)
 
-## Overview
+It is an internal tool. There is no signup and no public page, and `robots.ts` keeps it out of search engines.
 
-WebFarm Internal CRM is a single-operator back office for WebFarm Technovate. The public website's contact and newsletter forms post into this app's API; the team then works each enquiry through a sales pipeline, manages newsletter subscribers with double opt-in, and writes, reviews and publishes blog posts that appear on the marketing site.
+## What is in it
 
-It is intentionally an **internal tool**: there is no signup and no public landing page, the root route redirects to the dashboard, and `robots.ts` keeps the whole app out of search engines.
+| Page | What it answers |
+| --- | --- |
+| **Today** | Who to contact now, what is late, this week against its targets, the money position, and what waits for an answer |
+| **Pipeline** | Every company by stage, with its next step, history and contact rules |
+| **Money** | Money in and out, spending by category, what the business owes each partner, and which bills still need proof |
+| **Receipts** | Every bill and payment screenshot, beside the entry it proves |
+| **Partners** | Balances, profit shares, capital, questions to approve by share of votes, and a profit planner |
+| **Projects** | Price, money received, bills, the partner fee and what is left, for each client project |
+| **Tasks** and **Weekly numbers** | Who does what by when, and contacts, conversations, meetings, proposals and wins by week |
+| **Enquiries**, **Subscribers**, **Blog** | What the public website sends in, and what goes out on it |
+| **History** and **Settings** | Who changed what, logins, the Claude connection, targets, downloads and a full copy |
 
-## Key features
+It is made for a phone first. Bills are photographed, shrunk on the phone and attached in one step, and Android's share sheet can send a payment screenshot straight to its entry. A panel that is left open brings itself up to date when someone comes back to it, so what Claude changed from a chat is there.
 
-**Lead management**
-- Public intake endpoint (`POST /api/inquiries`) for the website's project-enquiry form, capturing contact details, project scope, timeline, attachments links and UTM / referral attribution.
-- Pipeline statuses (New → Contacted → Qualified → Proposal Sent → Negotiation → Won / Lost), priorities and executive assignment, configured in one place (`src/lib/adminConfig.ts`).
-- Lead detail view with a threaded internal-notes log, reminders and a full activity history.
-- Overview dashboard with new-lead, open-pipeline, win-rate and subscriber KPIs that deep-link into filtered lists.
-- CSV export of the lead list.
-- Email notifications via Nodemailer: an internal alert for every new lead and a confirmation email to the customer.
+## How it is built
 
-**Newsletter subscribers**
-- Public signup endpoint (`POST /api/subscribers`) with GDPR consent capture.
-- Double opt-in: a verification email with a one-time token, then a welcome email once confirmed.
+- **Money is a double-entry book.** Every entry moves an amount from one account to another, in whole paise. Balances, totals and fees are always worked out from the entries and never stored, so they cannot drift apart. Entries are cancelled with a reason, never deleted.
+- **Two levels of login.** An owner can do everything. A partner can add and change records, but cannot remove them, change shares or make logins. The server checks this for every change, not only the buttons.
+- **Claude has less reach than a partner.** It connects by OAuth 2.1 (with PKCE) to a small MCP server with about 30 operations. It cannot delete, cancel, change shares or fees, make logins or publish, and the history marks everything it changed. See [`docs/claude-connection.md`](docs/claude-connection.md).
+- **Photos stay out of the chat.** To add a photo, Claude gets an address that takes one file, once, within 20 minutes.
+- **Pages are drawn on the server**, with the few interactive parts sent to the browser. The charts are plain SVG written for this panel, checked for colour-blind readers and for both themes.
 
-**Blog publishing**
-- Full blog editor (title, category, summary, banner, SEO keywords, meta description, multi-section body with images).
-- Draft-review workflow: drafts wait in a review queue until someone presses **Publish**; publishing moves the draft into the live table in a single transaction and de-duplicates the slug.
-- Machine-to-machine API for automated content: an `x-api-key` (`BLOG_API_KEY`, minimum 32 characters, constant-time compared) can create drafts and manage posts but can never read leads or subscribers. See [`docs/blog-automation.md`](docs/blog-automation.md).
-- Blog analytics view (per-post views and read logs).
+### Security
 
-**Security hardening**
-- Environment-based admin login with salted **scrypt** password hashes and constant-time comparison.
-- Stateless **JWT** sessions (HS256 via `jose`, 12-hour expiry) sent as a Bearer token.
-- Per-IP sliding-window rate limiting on login and public intake routes.
-- Origin allowlist (CORS) plus a honeypot field on public forms.
-- Security headers on every response: HSTS, `X-Frame-Options: DENY`, `nosniff`, strict referrer policy, restrictive Permissions-Policy, and the `X-Powered-By` header removed.
+- Passwords are salted **scrypt** hashes. Sessions are signed, `HttpOnly`, `SameSite` cookies that end everywhere when a password changes or a login is turned off.
+- Keys, invite links, sign-in codes and passes are kept only as fingerprints. What a connection was given stops with it, and with the login that allowed it.
+- Guessing is limited in the database, so the limit holds on every server and for many tries sent at once.
+- The public forms answer browsers only on allowed websites, limit each visitor, and make everything a visitor typed safe before it goes into an email. A web address typed as a name is never mailed to anyone.
+- Uploaded files are recognised by their content, not their name, and open only for people who are signed in.
+- A content security policy, HSTS, `nosniff` and frame rules are set on every response.
 
 ## Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| Framework | Next.js 16 (App Router, Route Handlers) |
+| Framework | Next.js 16 (App Router, Server Components, Server Actions, Route Handlers) |
 | UI | React 19, Tailwind CSS 4, lucide-react icons |
-| Language | TypeScript 5 |
-| Database | MySQL via `mysql2/promise` connection pool |
-| Auth | JWT (`jose`) + scrypt password hashing (Node `crypto`) |
-| Email | Nodemailer (Gmail SMTP transport) |
-| Tooling | ESLint 9 (`eslint-config-next`), `tsc --noEmit` type checking |
-
-## Architecture
+| Language | TypeScript 5, strict |
+| Database | MySQL or MariaDB through `mysql2` |
+| Sign-in | `jose` for signed sessions, Node `crypto` for scrypt |
+| Claude connection | `@modelcontextprotocol/server` |
+| Email | Nodemailer over Gmail SMTP |
+| Tests | Vitest, on a real local database |
 
 ```
-Website forms (webfarmtech.com)          Admin user (browser)          Automation (x-api-key)
-        │  POST, CORS allowlist                │  Bearer JWT                   │
-        ▼                                      ▼                               ▼
-┌──────────────────────────────── Next.js Route Handlers (/api) ────────────────────────────────┐
-│ inquiries · subscribers · subscribers/verify · blogs · blogs/drafts · blogs/drafts/publish   │
-│ blogs/analytics · auth/login                                                                  │
-└───────────────┬───────────────────────────────────────────────┬───────────────────────────────┘
-                ▼                                               ▼
-        MySQL (leads, subscribers,                       Nodemailer (lead alerts,
-        blogs, blog_drafts, blog_analytics)              opt-in and welcome emails)
+Website forms          People (phone, computer)          Claude              Blog writer
+ allowed origins         session cookie                   OAuth or key        x-api-key
+      │                        │                              │                   │
+      ▼                        ▼                              ▼                   ▼
+┌────────────────────────────────── Next.js on Vercel ───────────────────────────────────┐
+│ /api/inquiries          Pages and Server Actions        /api/mcp            /api/blogs  │
+│ /api/subscribers        /files  /export                 /api/v1             …/drafts    │
+├─────────────────────────────────────────────────────────────────────────────────────────┤
+│ src/server   one service for each subject, with rights, history and transactions        │
+│ src/lib      the rules that need no database: money, shares, planner, dates             │
+└───────────────────────────────┬─────────────────────────────────────────────────────────┘
+                                ▼
+                MySQL: records, history and receipts
 ```
-
-Tables are created on first connection (`CREATE TABLE IF NOT EXISTS`), so a fresh database needs no manual migration step.
 
 ## Project structure
 
 ```
 src/
 ├── app/
-│   ├── api/                 # Route Handlers: auth, inquiries, subscribers, blogs (+ drafts, analytics)
-│   ├── dashboard/           # Authenticated admin shell
-│   ├── login/               # Admin sign-in page
-│   ├── manifest.ts          # PWA manifest
-│   └── robots.ts            # Disallow all crawlers
-├── components/
-│   ├── crm/                 # Overview, leads list/detail, subscribers, blog insights panel
-│   ├── layout/              # Sidebar and header
-│   └── sections/            # Login form and dashboard container
-├── core/
-│   ├── database/            # Table definitions and initializer
-│   ├── repositories/        # Lead data access
-│   └── services/            # Lead business logic (create + notify)
-├── lib/                     # db pool, auth, password, rate limit, CORS intake, mail, api key
-└── types/                   # Shared CRM types
+│   ├── (panel)/          # The pages behind the login
+│   ├── api/              # Website forms, blog writer, Claude connection, health check
+│   ├── connect, invite, login
+│   ├── files, export     # Receipts and downloads, only for people signed in
+│   └── actions.ts        # What the forms in the panel call
+├── components/           # Shell, forms, charts and the parts of each page
+├── lib/                  # Pure rules, with unit tests
+└── server/               # Services, schema, sessions, mail
 scripts/
-├── migrate.ts               # Creates the core tables explicitly
-├── seed.ts                  # Legacy sample-data seeder
-└── hash-password.mjs        # Generates ADMIN_PASSWORD_HASH
-docs/                        # Blog automation guide and production-readiness audits
+├── hash-password.mjs     # Makes ADMIN_PASSWORD_HASH
+└── sample-data.mjs       # Makes a file of invented records, for a demo
+tests/
+├── unit/                 # Rules
+├── db/                   # Services on a local database
+└── routes/               # Website forms, blog writer, Claude connection, files
 ```
+
+Tables are made on the first request, so a new database needs no setup step. The tables this panel added start with `wf_`. The website's own tables (`leads`, `subscribers`, `blogs`, `blog_drafts`, `blog_analytics`) keep their shape.
 
 ## Getting started
 
-### Prerequisites
-
-- Node.js 20 or newer
-- A MySQL 8 (or compatible) database
-- A Gmail account with an App Password, if you want email notifications
-
-### Installation
+You need Node.js 22 or newer and a MySQL 8 or MariaDB database.
 
 ```bash
-git clone https://github.com/sulthanularief148/Internal-crm.git
-cd Internal-crm
+git clone https://github.com/sulthanularief148/internal-crm.git
+cd internal-crm
 npm install
+npm run dev
 ```
+
+Open http://localhost:3000 and sign in with `ADMIN_EMAIL` and your password.
 
 ### Environment variables
 
-Create a `.env` file in the project root (all `.env*` files are git-ignored):
+Put them in a `.env` file in the project root. All `.env*` files are ignored by git.
 
-| Variable | Required | Description |
+| Variable | Needed | What it is |
 | --- | --- | --- |
-| `MYSQL_HOST` | Yes | Database host |
-| `MYSQL_USER` | Yes | Database user |
-| `MYSQL_PASSWORD` | Yes | Database password |
-| `MYSQL_DATABASE` | Yes | Database name |
-| `JWT_SECRET` | Yes | Long random string used to sign session tokens |
-| `ADMIN_EMAIL` | Yes | The single admin login email |
-| `ADMIN_PASSWORD_HASH` | Yes* | scrypt hash from `node scripts/hash-password.mjs '<password>'` (preferred) |
-| `ADMIN_PASSWORD` | Yes* | Plain-text alternative to the hash (*one of the two is required) |
-| `NEXT_PUBLIC_SITE_URL` | Recommended | Public site origin; also added to the intake CORS allowlist |
-| `PUBLIC_INTAKE_ORIGINS` | Recommended | Comma-separated extra origins allowed to post enquiries and signups |
-| `SMTP_USER` | Optional | Gmail address used to send notifications |
-| `SMTP_PASS` | Optional | Gmail App Password for `SMTP_USER` |
-| `BLOG_API_KEY` | Optional | 32+ character key that enables the blog automation API |
-| `PORT` | Optional | Port for the custom `server.js` (defaults to 3000) |
+| `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE` | Yes | The database |
+| `MYSQL_PORT` | No | When it is not 3306 |
+| `JWT_SECRET` | Yes | A long random text that signs sessions |
+| `ADMIN_EMAIL` | Yes | The owner's first login |
+| `ADMIN_PASSWORD_HASH` | Yes* | From `node scripts/hash-password.mjs '<password>'` |
+| `ADMIN_PASSWORD` | Yes* | Plain text instead of the hash. *One of the two is needed |
+| `NEXT_PUBLIC_SITE_URL` | No | Another website address whose forms may post here |
+| `PUBLIC_INTAKE_ORIGINS` | No | More such addresses, separated by commas |
+| `SMTP_USER`, `SMTP_PASS` | For email | A Gmail address and its app password |
+| `BLOG_API_KEY` | For the blog writer | At least 32 random characters |
+| `PORT` | No | Port for the optional `server.js` |
 
-```env
-MYSQL_HOST=localhost
-MYSQL_USER=crm_user
-MYSQL_PASSWORD=change-me
-MYSQL_DATABASE=webfarm_crm
-JWT_SECRET=replace-with-a-long-random-string
-ADMIN_EMAIL=admin@example.com
-ADMIN_PASSWORD_HASH=<salt>:<hash>
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-PUBLIC_INTAKE_ORIGINS=http://localhost:3001
-SMTP_USER=you@example.com
-SMTP_PASS=your-app-password
-BLOG_API_KEY=<64-hex-characters>
-```
-
-Generate random values with:
+Make random values with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-### Run locally
+After the owner chooses a new password in the panel, that one counts. Changing `ADMIN_PASSWORD_HASH` afterwards works again as the way back in.
+
+### Try it with invented data
 
 ```bash
-npm run dev
+node scripts/sample-data.mjs sample.json
 ```
 
-Open http://localhost:3000. You are redirected to `/login`; sign in with `ADMIN_EMAIL` and the password you hashed.
+Bring the file in under **Settings**, on an empty panel only.
 
-## Available scripts
+## Commands
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Start the Next.js dev server (webpack) |
-| `npm run build` | Production build (webpack) |
-| `npm run start` | Serve the production build |
-| `npm run lint` | Run ESLint |
-| `npm run typecheck` | Type-check with `tsc --noEmit` |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Serves the production build |
+| `npm test` | All tests. The ones with a database need a local one, see `tests/db/setup.ts` |
+| `npm run typecheck` | Checks the types |
+| `npm run lint` | ESLint |
 
-`server.js` is an optional custom Node HTTP server wrapper for hosts that need one (`node server.js`).
+`server.js` is an optional start file for hosts that need one (`node server.js`).
 
-## API reference (summary)
+## Addresses for other programs
 
-| Route | Methods | Access |
+| Address | Methods | Who may use it |
 | --- | --- | --- |
-| `/api/auth/login` | POST | Public, rate limited |
-| `/api/inquiries` | POST · GET, PATCH | POST public (origin allowlist + rate limit); others need JWT |
-| `/api/subscribers` | POST · GET, DELETE | POST public (origin allowlist + rate limit); others need JWT |
-| `/api/subscribers/verify` | GET | JWT |
-| `/api/blogs` | GET, POST, PATCH, DELETE | JWT or `x-api-key` |
-| `/api/blogs/drafts` | GET, DELETE · POST | JWT · POST also accepts `x-api-key` |
-| `/api/blogs/drafts/publish` | POST | JWT |
-| `/api/blogs/analytics` | GET | JWT |
+| `/api/inquiries` | POST | The website's contact form (allowed origins, limited) |
+| `/api/subscribers` | POST | The website's newsletter form (allowed origins, limited) |
+| `/api/subscribers/verify` | GET | The link in the confirmation email |
+| `/api/blogs` | GET, POST, PATCH, DELETE | The blog writer, with `x-api-key` |
+| `/api/blogs/drafts` | POST | The blog writer, with `x-api-key` |
+| `/api/mcp` | POST | Claude, after the owner allowed it |
+| `/api/v1/<operation>` | POST | A program with a key made in Settings. `GET /api/v1` lists the operations |
+| `/api/upload/<address>` | POST | One photo, at an address Claude asked for |
+| `/api/health` | GET | Anyone. Says if the database answers, and how fast |
 
 ## Deployment
 
-The project is deployed on **Vercel** (the blog automation guide in `docs/` refers to the Vercel project `internal-crm` and the production admin host `admin.webfarmtech.com`). Add the environment variables above in the Vercel project settings and redeploy. Because the rate limiter is in-memory, limits apply per server instance.
-
-## Project status
-
-`docs/` contains production-readiness audits. The app is built and hardened as a **single-company internal tool**; it is not designed as a multi-tenant SaaS. There is no automated test suite yet.
+The panel runs on **Vercel** as the project `internal-crm`. Merging to `main` puts it live on admin.webfarmtech.com. Add the variables above in the Vercel project settings.
 
 ---
 

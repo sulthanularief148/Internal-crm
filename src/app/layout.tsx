@@ -1,29 +1,32 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
+import { cookies } from 'next/headers';
+import './globals.css';
 
-const inter = Inter({ subsets: ["latin"], display: "swap" });
+// Both fonts are cut down to the letters the panel uses, ₹ included.
+const inter = localFont({ src: './fonts/inter-body.woff2', weight: '400 700', variable: '--font-inter', display: 'swap' });
+const tight = localFont({ src: './fonts/inter-tight-head.woff2', weight: '450 700', variable: '--font-tight', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: "WebFarm Technovate Admin",
-  description: "Blogs, leads and subscribers for webfarmtech.com.",
+  title: { default: 'WebFarm', template: '%s, WebFarm' },
+  description: 'The WebFarm admin panel.',
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: 'WebFarm', statusBarStyle: 'black-translucent' },
+  icons: { apple: '/apple-touch-icon.png' },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#120d20',
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const theme = (await cookies()).get('wf_theme')?.value;
   return (
-    <html lang="en" className={`dark ${inter.className}`} suppressHydrationWarning>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
-        <meta name="theme-color" content="#09090b" />
-        <link rel="icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-      </head>
-      <body className="min-h-screen bg-[var(--background)] text-[var(--foreground)]" suppressHydrationWarning>
-        {children}
-      </body>
+    <html lang="en-IN" data-theme={theme === 'light' || theme === 'dark' ? theme : undefined} className={`${inter.variable} ${tight.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
