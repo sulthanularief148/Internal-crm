@@ -1,9 +1,9 @@
 import 'server-only';
 import { randomInt } from 'node:crypto';
 import { Fields, PanelError } from '@/lib/fields';
-import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
+import { budgetOf, ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
 import { changed, must, record, type Actor } from './actor';
-import { assignments, exec, now, one, query, tx, type Param } from './db';
+import { assignments, exec, moment, now, one, query, stamp, tx, type Param } from './db';
 import { attach, filesOf, saveFile, type AttachedFile, type Upload } from './files';
 import { createLead, findTwin, getLead, linkEnquiry, logTouch, updateLead } from './leads';
 import { matching } from './matching';
@@ -30,7 +30,7 @@ export interface Enquiry {
   preferred_technology: string | null;
   preferred_timeline: string | null;
   contact_preference: string | null;
-  budget: string;
+  budget: string | null;
   document_url: string | null;
   images_url: string | null;
   wireframes_url: string | null;
@@ -56,10 +56,18 @@ export type EnquiryRow = Pick<
   'id' | 'lead_id' | 'name' | 'company_name' | 'email' | 'phone' | 'service_required' | 'budget' | 'status' | 'priority' | 'industry' | 'created_at'
 > & { pipeline_id: string | null };
 
-const COLUMNS = `id, lead_id, name, company_name, job_title, email, phone, country_code, country, state, city, service_required, industry, company_size,
+/**
+ * The number the visitor was given. The website saves enquiries by itself and
+ * tells the visitor the number of the row, so that is what the panel shows too.
+ * The sorting rule is named because the two halves come with different ones,
+ * and a search would then be refused.
+ */
+export const ENQUIRY_NUMBER = `COALESCE(NULLIF(lead_id, ''), CAST(id AS CHAR)) COLLATE utf8mb4_unicode_ci`;
+
+const COLUMNS = `id, ${ENQUIRY_NUMBER} lead_id, name, company_name, job_title, email, phone, country_code, country, state, city, service_required, industry, company_size,
   description, required_features, existing_website, preferred_technology, preferred_timeline, contact_preference, budget, document_url, images_url,
   wireframes_url, status, priority, assigned_executive, internal_notes, activity_history, user_country, browser, device, utm_source, utm_medium,
-  utm_campaign, utm_term, utm_content, referral_source, created_at`;
+  utm_campaign, utm_term, utm_content, referral_source, ${moment('created_at')} created_at`;
 
 export interface EnquiryFilter {
   q?: string;
@@ -79,7 +87,7 @@ function where(f: EnquiryFilter): { sql: string; params: Param[] } {
       params.push(f[k]!);
     }
   }
-  const words = matching(f.q, ['e.name', 'e.company_name', 'e.email', 'e.phone', 'e.service_required', 'e.lead_id'], { phone: 'e.phone' });
+  const words = matching(f.q, ['e.name', 'e.company_name', 'e.email', 'e.phone', 'e.service_required', ENQUIRY_NUMBER], { phone: 'e.phone' });
   if (words) {
     parts.push(words.sql);
     params.push(...words.params);
@@ -93,9 +101,9 @@ export async function listEnquiries(f: EnquiryFilter = {}): Promise<{ rows: Enqu
   const offset = Math.max(0, f.offset ?? 0);
   const [rows, count] = await Promise.all([
     query<EnquiryRow>(
-      `SELECT e.id, e.lead_id, e.name, e.company_name, e.email, e.phone, e.service_required, e.budget, e.status, e.priority, e.industry, e.created_at,
+      `SELECT e.id, ${ENQUIRY_NUMBER} lead_id, e.name, e.company_name, e.email, e.phone, e.service_required, e.budget, e.status, e.priority, e.industry, ${moment('e.created_at')} created_at,
          (SELECT l.id FROM wf_leads l WHERE l.enquiry_id = e.id AND l.deleted_at IS NULL LIMIT 1) pipeline_id
-       FROM leads e WHERE ${w.sql} ORDER BY e.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+       FROM leads e WHERE ${w.sql} ORDER BY e.created_at DESC, e.id DESC LIMIT ${limit} OFFSET ${offset}`,
       w.params,
     ),
     query<{ n: number }>(`SELECT COUNT(*) n FROM leads e WHERE ${w.sql}`, w.params),
@@ -105,7 +113,7 @@ export async function listEnquiries(f: EnquiryFilter = {}): Promise<{ rows: Enqu
 
 export async function allEnquiries(f: EnquiryFilter = {}): Promise<Enquiry[]> {
   const w = where(f);
-  return query<Enquiry>(`SELECT ${COLUMNS} FROM leads e WHERE ${w.sql} ORDER BY e.created_at DESC LIMIT 10000`, w.params);
+  return query<Enquiry>(`SELECT ${COLUMNS} FROM leads e WHERE ${w.sql} ORDER BY e.created_at DESC, e.id DESC LIMIT 10000`, w.params);
 }
 
 export async function enquiryCounts(): Promise<{ status: string; n: number }[]> {
@@ -227,7 +235,7 @@ export async function enquiryToPipeline(actor: Actor, id: number): Promise<{ id:
     email: e.email,
     phone: phone.slice(0, 160),
   };
-  const wish = `${e.service_required}, budget ${e.budget}`;
+  const wish = [e.service_required, budgetOf(e) && `budget ${budgetOf(e)}`].filter(Boolean).join(', ');
   const done = () => exec(`UPDATE leads SET status = 'Contacted' WHERE id = ? AND status = 'New'`, [id]).catch(() => undefined);
 
   const twin = await findTwin({ company, ...details });
@@ -271,10 +279,10 @@ export type NewEnquiry = Partial<Record<
 
 /** The column widths, so one long answer never loses the whole enquiry. */
 const WIDTH: Record<string, number> = {
-  name: 255, company_name: 255, job_title: 255, email: 255, phone: 100, country_code: 10, country: 100, state: 100, city: 100, service_required: 255,
-  industry: 150, company_size: 50, existing_website: 255, preferred_technology: 255, preferred_timeline: 100, contact_preference: 100, budget: 100,
-  user_country: 100, browser: 150, device: 150, utm_source: 150, utm_medium: 150, utm_campaign: 150, utm_term: 150, utm_content: 150,
-  referral_source: 255, ip_address: 64, description: 20_000, required_features: 20_000,
+  name: 255, company_name: 255, job_title: 255, email: 255, phone: 50, country_code: 10, country: 100, state: 100, city: 100, service_required: 255,
+  industry: 255, company_size: 100, existing_website: 255, preferred_technology: 255, preferred_timeline: 100, contact_preference: 100, budget: 100,
+  user_country: 100, browser: 255, device: 100, utm_source: 100, utm_medium: 100, utm_campaign: 100, utm_term: 100, utm_content: 100,
+  referral_source: 255, ip_address: 100, description: 16_000, required_features: 16_000,
 };
 
 const VISITOR: Actor = { id: 'website', name: 'Website', role: 'partner', partner_id: null };
@@ -288,7 +296,7 @@ export async function insertEnquiry(data: NewEnquiry, files: { key: string; uplo
   return tx(async (db) => {
     const set = assignments({
       ...row, lead_id, status: 'New', priority: 'Medium', assigned_executive: 'Unassigned', internal_notes: '', reminders: '[]',
-      activity_history: JSON.stringify([{ timestamp: at, action: 'Lead created via portal', executive: 'System' }]), created_at: at,
+      activity_history: JSON.stringify([{ timestamp: at, action: 'Lead created via portal', executive: 'System' }]), created_at: stamp(at),
     });
     const { insertId } = await db.exec(`INSERT INTO leads SET ${set.sql}`, set.params);
     const links: Record<string, string> = {};

@@ -88,6 +88,9 @@ export async function backup(actor: Actor): Promise<Record<string, unknown>> {
   must(actor, 'setup');
   const out: Record<string, unknown> = { format: 'webfarm-panel-backup/1', made_at: now() };
   for (const t of TABLES) out[t] = await query(`SELECT * FROM ${t}`);
-  for (const s of out.subscribers as Record<string, unknown>[]) delete s.opt_in_token;
+  for (const s of out.subscribers as Record<string, unknown>[]) {
+    delete s.opt_in_token;
+    delete s.verify_token;
+  }
   return out;
 }

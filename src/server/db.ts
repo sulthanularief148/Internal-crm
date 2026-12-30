@@ -91,13 +91,20 @@ async function migrate(): Promise<void> {
   } catch (err) {
     if ((err as { code?: string }).code !== 'ER_NO_SUCH_TABLE') throw err;
   }
-  if (at >= SCHEMA_VERSION) return;
+  // A preview shares the live database. It may fill an empty one, but it never
+  // changes tables the live panel is using.
+  if (at >= SCHEMA_VERSION || (at > 0 && process.env.VERCEL_ENV === 'preview')) return;
   const conn = await live();
   try {
     await conn.query(META_TABLE);
     for (const step of SCHEMA_STEPS) {
       if (step.version <= at) continue;
-      for (const sql of step.statements) await conn.query(sql);
+      for (const sql of step.statements) {
+        await conn.query(sql).catch((err) => {
+          // Two servers may start at once, and the second finds the column there already.
+          if ((err as { code?: string }).code !== 'ER_DUP_FIELDNAME') throw err;
+        });
+      }
     }
     await conn.query(
       `INSERT INTO wf_meta (k, v, updated_at) VALUES ('schema', ?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v), updated_at = VALUES(updated_at)`,
@@ -173,6 +180,12 @@ export const db: Db = { query, exec };
 export function now(): string {
   return new Date().toISOString();
 }
+
+/** The website's tables keep a moment in a real date column, which refuses the T and the Z. */
+export const stamp = (iso: string) => iso.slice(0, 19).replace('T', ' ');
+
+/** Reads such a column back as UTC text, like every other moment in the panel. */
+export const moment = (column: string) => `DATE_FORMAT(${column}, '%Y-%m-%dT%TZ')`;
 
 const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
 

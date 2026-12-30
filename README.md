@@ -96,7 +96,7 @@ tests/
 └── routes/               # Website forms, blog writer, Claude connection, files
 ```
 
-Tables are made on the first request, so a new database needs no setup step. The tables this panel added start with `wf_`. The website's own tables (`leads`, `subscribers`, `blogs`, `blog_drafts`, `blog_analytics`) keep their shape.
+Tables are made on the first request, so a new database needs no setup step. The tables this panel added start with `wf_`. The website's own tables (`leads`, `subscribers`, `blogs`, `blog_drafts`, `blog_analytics`) keep their shape. The website saves enquiries and newsletter sign-ups straight into them, so nothing it leaves out may become compulsory there.
 
 ## Getting started
 

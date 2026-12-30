@@ -39,7 +39,7 @@ export default async function SubscribersPage({ searchParams }: { searchParams: 
           <ul className="board rows">
             {rows.map((s) => (
               <li key={s.id} className="flex items-center gap-3 py-2.5 pl-4 pr-2">
-                <span className="min-w-0 flex-1"><span className="block truncate font-medium text-text">{s.email}</span><span className="block truncate text-[0.8125rem] text-faint">{[s.name, `joined ${dayLabel(todayIn(TIME_ZONE, new Date(s.created_at)), today)}`].filter(Boolean).join(', ')}</span></span>
+                <span className="min-w-0 flex-1"><span className="block truncate font-medium text-text">{s.email}</span><span className="block truncate text-[0.8125rem] text-faint">{sentence([s.name, `joined ${dayLabel(todayIn(TIME_ZONE, new Date(s.created_at)), today)}`].filter(Boolean).join(', '))}</span></span>
                 <span className={`chip flex-none ${s.status === 'Active' ? 'chip-good' : 'chip-warn'}`}>{s.status === 'Active' ? 'Confirmed' : s.status === 'Pending' ? 'Not confirmed' : s.status}</span>
                 {mayRemove ? <RemoveSubscriber id={s.id} email={s.email} /> : <span className="w-2" />}
               </li>

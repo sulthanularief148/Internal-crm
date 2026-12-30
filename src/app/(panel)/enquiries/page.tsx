@@ -6,7 +6,7 @@ import { Empty, Page } from '@/components/shell/page';
 import { ClearFilters, Filter, SearchBox } from '@/components/ui/filters';
 import { first, shown, withQuery, type Query } from '@/lib/address';
 import { sinceLabel } from '@/lib/dates';
-import { ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
+import { budgetOf, ENQUIRY_PRIORITIES, ENQUIRY_STATUSES } from '@/lib/enquiries';
 import { plural, sentence } from '@/lib/words';
 import { enquiryCounts, enquiryIndustries, listEnquiries } from '@/server/enquiries';
 import { withUser } from '@/server/session';
@@ -45,7 +45,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
                 <Link href={`/enquiries/${e.id}`} className="row row-link">
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2"><span className={`truncate text-text ${e.status === 'New' ? 'font-semibold' : 'font-medium'}`}>{e.name}{e.company_name && <span className="font-normal text-body">, {e.company_name}</span>}</span></span>
-                    <span className="block truncate text-sm">{[e.service_required, e.budget].filter(Boolean).join(', ')}</span>
+                    <span className="block truncate text-sm">{[e.service_required, budgetOf(e)].filter(Boolean).join(', ')}</span>
                   </span>
                   <span className="flex flex-none flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">
                     <span className="w-24 text-right text-[0.8125rem] text-faint">{sinceLabel(e.created_at)}</span>

@@ -30,7 +30,7 @@ describe('enquiries from the website', () => {
     expect(made.lead_id).toMatch(/^WF-LEAD-[0-9A-Z]{6}$/);
     const e = (await getEnquiry(id))!;
     expect(e).toMatchObject({ name: 'Farah', budget: 'Under ₹25,000', status: 'New', priority: 'Medium', assigned_executive: 'Unassigned', pipeline_id: null });
-    expect(e.utm_source!.length).toBe(150);
+    expect(e.utm_source!.length).toBe(100);
     expect(e.files).toHaveLength(1);
     expect(e.document_url).toBe(`/files/${e.files[0].id}`);
   });
