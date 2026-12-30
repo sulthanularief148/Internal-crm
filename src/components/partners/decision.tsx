@@ -8,7 +8,7 @@ import { NoteAnswer, RemoveQuestion, VoteButtons } from './tools';
 
 const STATE = { agreed: ['Agreed', 'chip-good'], refused: ['Not agreed', 'chip-bad'], open: ['Waiting', 'chip-warn'] } as const;
 
-/** One question with everyone's answer, counted by profit share. */
+/** One question with everyone's answer, counted by profit share. "me" is the partner who may answer it here. */
 export function DecisionCard({ d, partners, me, owner, today }: { d: Decision; partners: Partner[]; me: string | null; owner: boolean; today: string }) {
   const t = tally(d, partners);
   const [label, tone] = STATE[t.state];

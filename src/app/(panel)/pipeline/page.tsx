@@ -41,8 +41,8 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
   if (!marks.length) {
     return (
       <Page before="Pipeline" title="No companies yet.">
-        <Empty title="Add the first company you want to win" action={<AddButton kind="lead"><Plus /> Add company</AddButton>}>
-          Every company you talk to lives here, with its next step and everything that was said.
+        <Empty title="This is the place for every company you want to win" action={<AddButton kind="lead"><Plus /> Add company</AddButton>}>
+          Each one is kept with its next step and everything that was said.
         </Empty>
       </Page>
     );

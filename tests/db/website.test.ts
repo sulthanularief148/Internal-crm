@@ -37,14 +37,14 @@ describe('enquiries from the website', () => {
   });
 
   it('changes only status, priority and owner', async () => {
-    await updateEnquiry(partner, id, f({ status: 'Qualified', priority: 'High', email: 'other@example.com' }));
+    await updateEnquiry(owner, id, f({ status: 'Qualified', priority: 'High', email: 'other@example.com' }));
     expect(await getEnquiry(id)).toMatchObject({ status: 'Qualified', priority: 'High', email: 'farah@example.com' });
-    await expect(updateEnquiry(partner, id, f({ status: 'Maybe' }))).rejects.toThrow('should be one of');
+    await expect(updateEnquiry(owner, id, f({ status: 'Maybe' }))).rejects.toThrow('should be one of');
   });
 
   it('adds to notes made in the old panel', async () => {
     await exec('UPDATE leads SET internal_notes = ? WHERE id = ?', ['Called once, no answer', id]);
-    await addEnquiryNote(partner, id, f({ note: 'Called again' }));
+    await addEnquiryNote(owner, id, f({ note: 'Called again' }));
     expect(readNotes((await getEnquiry(id))!.internal_notes).map((n) => n.text)).toEqual(['Called once, no answer', 'Called again']);
     expect(readNotes('[{"text":"a"},{"no":1},null]')).toEqual([{ text: 'a' }]);
     expect(readNotes(null)).toEqual([]);
@@ -67,11 +67,11 @@ describe('enquiries from the website', () => {
   it('joins an enquiry to a company we already know', async () => {
     const known = await createLead(owner, f({ company: 'Ivory Interiors', phone: '+91 00000 11122', stage: 'Contacted' }));
     const { id: second } = await insertEnquiry({ name: 'Imran', email: 'imran@example.com', phone: '0000011122', company_name: 'Ivory Interior Works', service_required: 'Website', description: 'We need a new site.', budget: 'Not sure' }, []);
-    expect(await enquiryToPipeline(partner, second)).toEqual({ id: known, known: true });
+    expect(await enquiryToPipeline(owner, second)).toEqual({ id: known, known: true });
     // What we knew stays, and what was empty is filled in from the enquiry.
     expect(await getLead(known)).toMatchObject({ company: 'Ivory Interiors', stage: 'Contacted', enquiry_id: second, phone: '+91 00000 11122', contact_name: 'Imran', email: 'imran@example.com', website: null });
     const note = (await historyOf('lead', known)).find((h) => h.kind === 'note')!;
-    expect(note.actor).toBe('Bilal');
+    expect(note.actor).toBe('Asha');
     expect(note.detail).toContain('We need a new site.');
     expect((await listEnquiries({ q: 'imran' })).rows[0].pipeline_id).toBe(known);
   });
@@ -144,8 +144,8 @@ describe('blog', () => {
   });
 
   it('publishes a reviewed draft with the changes made', async () => {
-    const draft = await saveDraft(partner, f(POST));
-    await saveDraft(partner, f({ ...POST, title: 'How to plan any website' }), draft);
+    const draft = await saveDraft(owner, f(POST));
+    await saveDraft(owner, f({ ...POST, title: 'How to plan any website' }), draft);
     expect((await getDraft(draft))!.title).toBe('How to plan any website');
     const post = await publishPost(owner, f({ ...POST, title: 'How to plan websites' }), draft);
     expect(post.slug).toBe('how-to-plan-a-shop-website');

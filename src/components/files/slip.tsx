@@ -2,6 +2,7 @@
 
 import { Camera, FileSpreadsheet, FileText } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useMayChange } from '@/components/shell/who';
 import { DrawerButton } from '@/components/ui/drawer';
 import type { Proof } from '@/lib/ledger';
 import { AddProof } from './add-proof';
@@ -35,13 +36,16 @@ export function Slip({ files, at, big, sharp, className = '' }: { files: FileVie
   );
 }
 
-/** A dashed empty place where a receipt belongs. Tapping it takes the photo. */
-export function EmptySlip({ entry, what, role, big, children }: { entry: string; what: string; role: 'bill' | 'payment'; big?: boolean; children?: ReactNode }) {
+/**
+ * A dashed empty place where a receipt belongs. Tapping it takes the photo.
+ * Someone who only looks sees the same place, with "missing" written in a big one.
+ */
+export function EmptySlip({ entry, what, role, big, missing, children }: { entry: string; what: string; role: 'bill' | 'payment'; big?: boolean; missing?: string; children?: ReactNode }) {
   const label = role === 'bill' ? 'Add the bill' : 'Add the payment proof';
+  const look = `slip slip-empty ${big ? 'slip-big flex-col gap-2' : ''}`;
+  if (!useMayChange()) return <span className={look}>{big && <span className="px-3 text-center text-sm">{missing}</span>}</span>;
   return (
-    <DrawerButton
-      label={children ?? <Camera className="h-4 w-4" />} title={label} ariaLabel={`${label} for ${what}`} className={`slip slip-empty ${big ? 'slip-big flex-col gap-2' : ''}`}
-    >
+    <DrawerButton label={children ?? <Camera className="h-4 w-4" />} title={label} ariaLabel={`${label} for ${what}`} className={look}>
       {(close) => <AddProof entry={entry} what={what} role={role} onDone={close} />}
     </DrawerButton>
   );

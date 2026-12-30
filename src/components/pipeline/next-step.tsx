@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { CalendarPlus, Inbox, PenLine } from 'lucide-react';
 import { saveLead } from '@/app/actions';
+import { useMayChange } from '@/components/shell/who';
 import { DrawerButton } from '@/components/ui/drawer';
 import { Due } from '@/components/ui/due';
 import { ActionForm, Day, Foot, Submit, Text } from '@/components/ui/form';
@@ -29,6 +30,7 @@ function StepForm({ lead, close }: { lead: NextValues; close: () => void }) {
 
 /** The one thing to do next, with the buttons to do it. */
 export function NextStep({ lead, today }: { lead: NextValues; today: string }) {
+  const mayChange = useMayChange();
   const has = !!(lead.next_step || lead.next_date);
   const long = (lead.next_step?.length ?? 0) > 70;
   return (
@@ -39,11 +41,13 @@ export function NextStep({ lead, today }: { lead: NextValues; today: string }) {
           <p className={`mt-1 ${long ? 'text-[1.0625rem]' : 'font-head text-[1.25rem] tracking-[-0.012em]'} leading-snug ${has ? 'font-semibold text-text' : 'text-faint'}`}>{lead.next_step ?? (lead.next_date ? 'Contact them' : 'Nothing planned yet')}</p>
           <Due day={lead.next_date} time={lead.next_time} today={today} className="mt-1 block !text-[0.9375rem]" />
         </div>
-        <DrawerButton label={has ? 'Change' : 'Plan it'} icon={<PenLine />} title={`Next step for ${lead.company}`} className={`btn btn-sm flex-none ${has ? 'btn-quiet' : ''}`}>
-          {(close) => <StepForm lead={lead} close={close} />}
-        </DrawerButton>
+        {mayChange && (
+          <DrawerButton label={has ? 'Change' : 'Plan it'} icon={<PenLine />} title={`Next step for ${lead.company}`} className={`btn btn-sm flex-none ${has ? 'btn-quiet' : ''}`}>
+            {(close) => <StepForm lead={lead} close={close} />}
+          </DrawerButton>
+        )}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-1.5">
+      <div className="mt-4 flex flex-wrap items-center gap-1.5 empty:hidden">
         <LeadActions lead={lead} words />
         {lead.enquiry_id && <Link href={`/enquiries/${lead.enquiry_id}`} className="btn btn-quiet"><Inbox /> Read their enquiry</Link>}
         {lead.next_date && lead.next_date >= today && (

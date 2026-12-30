@@ -3,6 +3,7 @@
 import { Check, MessageSquarePlus, PenLine, Trash2, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { askPartners, removeDecision, savePartner, saveShares, vote } from '@/app/actions';
+import { useMayChange } from '@/components/shell/who';
 import { ConfirmButton, useRun } from '@/components/ui/confirm';
 import { DrawerButton } from '@/components/ui/drawer';
 import { ActionForm, Area, Foot, Money, Picks, Submit, Text, useFormState } from '@/components/ui/form';
@@ -59,6 +60,7 @@ export function AddPartner({ className = 'btn btn-quiet btn-sm' }: { className?:
 }
 
 export function AskPartners({ className = 'btn' }: { className?: string }) {
+  if (!useMayChange()) return null;
   return (
     <DrawerButton label="Ask the partners" icon={<MessageSquarePlus />} title="Ask the partners" className={className}>
       {(close) => (
@@ -83,7 +85,7 @@ const answer = (id: string, v: 'yes' | 'no') => {
   return f;
 };
 
-/** A partner answers for themselves with one tap. */
+/** The partner who owns the panel answers for themselves with one tap. */
 export function VoteButtons({ id, given }: { id: string; given?: 'yes' | 'no' }) {
   const [pending, run] = useRun();
   return (

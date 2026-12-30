@@ -5,7 +5,7 @@ import { sinceLabel, TIME_ZONE, todayIn } from '@/lib/dates';
 import { budgetOf } from '@/lib/enquiries';
 import type { EnquiryRow } from '@/server/enquiries';
 import type { LeadRow } from '@/server/leads';
-import { LeadActions } from './lead-actions';
+import { LeadActions, ReadEnquiry } from './lead-actions';
 import { StageTag } from './stage';
 
 const ROW = 'flex flex-wrap items-center gap-x-4 gap-y-3 p-4';
@@ -30,7 +30,7 @@ export function ContactList({ enquiries = [], leads, today }: { enquiries?: Enqu
                   <span className="inline-flex items-center gap-1.5 font-medium text-violet-text"><Inbox className="h-3.5 w-3.5 flex-none" aria-hidden="true" />New from the website</span>
                 </span>
               </span>
-              <span className="btn">Read and answer</span>
+              <ReadEnquiry />
             </Link>
           </li>
         );

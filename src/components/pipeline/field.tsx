@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { dueLabel } from '@/lib/dates';
 import { STAGES, type Stage } from '@/lib/sales';
-import { STAGE_MEANS, STAGE_ON_INK } from './stage';
+import { STAGE_COLOR, STAGE_MEANS } from './stage';
 
 export interface FieldMark {
   id: string;
@@ -30,7 +30,7 @@ export function Field({ marks, today, picked, href, grow, line, small, closed = 
             key={stage} href={href(stage)} scroll={false} className="plot" data-empty={list.length ? undefined : ''} aria-current={picked === stage ? 'true' : undefined}
             aria-label={`${stage}: ${list.length}${late ? `, ${late} late` : ''}`}
           >
-            <span className="strokes" style={{ color: STAGE_ON_INK[stage], '--row': list.length > 24 ? Math.ceil(list.length / 3) : undefined } as React.CSSProperties} aria-hidden="true">
+            <span className="strokes" style={{ color: STAGE_COLOR[stage], '--row': list.length > 24 ? Math.ceil(list.length / 3) : undefined } as React.CSSProperties} aria-hidden="true">
               {list.map((m) => {
                 const isLate = !!m.next_date && m.next_date < today && stage !== 'Won' && stage !== 'Lost';
                 return (
@@ -40,7 +40,7 @@ export function Field({ marks, today, picked, href, grow, line, small, closed = 
                   />
                 );
               })}
-              {!list.length && <span className="stroke opacity-25" style={{ color: '#6a5c8c' }} />}
+              {!list.length && <span className="stroke opacity-25" style={{ color: 'light-dark(#8f83b0, #6a5c8c)' }} />}
             </span>
             <span className="plot-name" data-tip={STAGE_MEANS[stage]}><b>{list.length}</b> {stage}</span>
           </Link>

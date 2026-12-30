@@ -37,11 +37,11 @@ export default async function PartnersPage() {
       before="Partners" title={owed ? `WebFarm has ${rupees(owed)} to pay back to its partners.` : 'WebFarm owes its partners nothing right now.'}
       actions={<><AskPartners className="btn btn-main" /><Link href="/partners/planner" className="btn"><Calculator /> Plan a project&rsquo;s profit</Link></>}
       band={sharing.length > 0 && (
-        <figure className="max-w-4xl" style={{ colorScheme: 'dark' }}>
-          <figcaption className="mb-2 text-sm font-medium text-on-ink-2">How profit is shared</figcaption>
+        <figure className="max-w-4xl">
+          <figcaption className="mb-2 text-sm font-medium text-on-frame-2">How profit is shared</figcaption>
           <ShareBar partners={partners.map((p) => ({ id: p.id, name: p.name, share_bp: p.share_bp }))} />
           <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
-            {partners.map((p, i) => p.share_bp > 0 && <li key={p.id} className="key !text-on-ink-2" style={{ '--k': partnerColor(i) } as React.CSSProperties}>{p.name} <b className="num !text-white">{percentLabel(p.share_bp)}</b></li>)}
+            {partners.map((p, i) => p.share_bp > 0 && <li key={p.id} className="key !text-on-frame-2" style={{ '--k': partnerColor(i) } as React.CSSProperties}>{p.name} <b className="num !text-on-frame">{percentLabel(p.share_bp)}</b></li>)}
           </ul>
         </figure>
       )}
@@ -73,9 +73,9 @@ export default async function PartnersPage() {
 
         <Part title="Questions for the partners" id="decisions">
           {decisions.length ? (
-            <div className="space-y-4">{decisions.map((d) => <DecisionCard key={d.id} d={d} partners={partners} me={user.partner_id} owner={owner} today={today} />)}</div>
+            <div className="space-y-4">{decisions.map((d) => <DecisionCard key={d.id} d={d} partners={partners} me={can(user, 'change') ? user.partner_id : null} owner={owner} today={today} />)}</div>
           ) : (
-            <Empty title="Nothing to decide" action={<AskPartners />}>Ask a question here and each partner can answer yes or no from their own login. The panel counts the answers by profit share.</Empty>
+            <Empty title="Nothing to decide" action={<AskPartners />}>A question for all partners stands here with what each of them said. The panel counts the answers by profit share.</Empty>
           )}
         </Part>
       </div>

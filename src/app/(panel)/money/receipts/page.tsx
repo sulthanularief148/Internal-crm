@@ -33,6 +33,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   const limit = shown(q, 36, 200);
   const [user, [missing, loose, kept]] = await withUser(() => Promise.all([listEntries({ proof: 'needed', limit: 200 }), listFiles({ loose: true, limit: 60 }), listFiles({ limit })]));
   const today = todayIn();
+  const mayChange = can(user, 'change');
   const worth = missing.rows.reduce((n, e) => n + e.amount, 0);
   const people = new Map<string, EntryWithFiles[]>();
   for (const e of missing.rows) people.set(e.proof_from ?? '', [...(people.get(e.proof_from ?? '') ?? []), e]);
@@ -46,7 +47,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
       <MoneyTabs here="/money/receipts" />
       <div className="space-y-12">
         {loose.files.length > 0 && (
-          <Part title={`${sentence(plural(loose.total, 'photo'))} to match`}>
+          <Part title={`${sentence(plural(loose.total, 'photo'))} ${mayChange ? 'to match' : 'not matched to a bill yet'}`}>
             <Tray
               files={loose.files.map(fileView)} mayRemove={can(actorOf(user), 'remove')}
               entries={missing.rows.map((e) => ({ id: e.id, what: e.what, amount: rupees(e.amount), date: e.on_date ? dayLabel(e.on_date, today) : 'Date not known', wants: open(e.bill_proof) ? 'bill' : 'payment' }))}
@@ -102,7 +103,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
               {kept.files.length < kept.total && <Link href={withQuery('/money/receipts', q, { show: limit + 36 })} scroll={false} className="btn mt-8">Show more, {kept.total - kept.files.length} left</Link>}
             </>
           ) : (
-            <Empty title="Receipts you add to a bill show up here">Take a photo when you pay. The panel keeps the picture beside the entry, so the accountant can see both together.</Empty>
+            <Empty title="No receipts yet">The photo of every bill and payment stands here and beside its entry, so the accountant can see both together.</Empty>
           )}
         </Part>
       </div>

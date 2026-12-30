@@ -54,7 +54,7 @@ describe('money log', () => {
   });
 
   it('attaches a photo to its bill and marks the proof', async () => {
-    const [fileId] = await addProof(partner, bill, [{ role: 'bill', upload: { name: 'IMG_1.jpg', bytes: JPG, thumb: PNG, width: 900, height: 1600 } }]);
+    const [fileId] = await addProof(claude, bill, [{ role: 'bill', upload: { name: 'IMG_1.jpg', bytes: JPG, thumb: PNG, width: 900, height: 1600 } }]);
     let e = (await getEntry(bill))!;
     expect(e).toMatchObject({ bill_proof: 'yes', pay_proof: 'no' });
     expect(e.files).toMatchObject([{ id: fileId, role: 'bill', mime: 'image/jpeg', title: 'Hosting for a year', variants: 'full,thumb', width: 900 }]);
@@ -180,9 +180,8 @@ describe('partners', () => {
 
   it('counts votes by share', async () => {
     const id = await createDecision(owner, f({ title: 'Buy a printer', big: 'on' }));
-    await castVote(partner, id, f({ vote: 'yes' }));
-    await expect(castVote(partner, id, f({ partner_id: 'asha', vote: 'yes' }))).rejects.toThrow('only answer for yourself');
-    await expect(castVote(claude, id, f({ partner_id: 'dev', vote: 'yes' }))).rejects.toThrow('Say how');
+    for (const who of [owner, claude]) await expect(castVote(who, id, f({ partner_id: 'dev', vote: 'yes' }))).rejects.toThrow('Say how');
+    await castVote(owner, id, f({ partner_id: 'bilal', vote: 'yes', how: 'On the phone' }));
     await castVote(claude, id, f({ partner_id: 'dev', vote: 'yes', how: 'WhatsApp' }));
     const list = await listPartners();
     let d = (await listDecisions()).find((x) => x.id === id)!;

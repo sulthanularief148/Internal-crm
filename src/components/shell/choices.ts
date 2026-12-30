@@ -5,7 +5,7 @@ import type { ContactRule } from '@/lib/sales';
 
 /** Names the forms offer: partners, projects, categories, companies and so on. */
 export interface Choices {
-  me: { id: string; name: string; role: 'owner' | 'partner'; partner_id: string | null };
+  me: { id: string; name: string; partner_id: string | null };
   partners: { id: string; name: string; share_bp: number }[];
   projects: { id: string; name: string }[];
   categories: string[];

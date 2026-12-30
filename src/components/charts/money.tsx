@@ -22,17 +22,17 @@ export function InOut({ received, spent }: { received: number; spent: number }) 
   );
 }
 
-/** The same two amounts, large, for the ink frame. */
-export function InOutInk({ received, spent }: { received: number; spent: number }) {
+/** The same two amounts, large, for the head of a page. */
+export function InOutBand({ received, spent }: { received: number; spent: number }) {
   const top = Math.max(received, spent, 1);
   return (
     <dl className="grid max-w-3xl gap-x-10 gap-y-4 sm:grid-cols-2">
-      {([['Received', received, '#a66bff'], ['Spent', spent, '#e76624']] as const).map(([name, n, color]) => (
+      {([['Received', received, 'var(--in)'], ['Spent', spent, 'var(--out)']] as const).map(([name, n, color]) => (
         <div key={name}>
-          <dt className="text-sm font-medium text-on-ink-2">{name}</dt>
+          <dt className="text-sm font-medium text-on-frame-2">{name}</dt>
           <dd>
-            <span className="num font-head text-2xl font-semibold tracking-[-0.02em] text-white">{rupees(n)}</span>
-            <span className="mt-2 block h-2.5 rounded-full bg-ink-2"><span className="block h-full rounded-full" style={{ width: n ? `max(${(n / top) * 100}%, 4px)` : 0, background: color }} /></span>
+            <span className="num font-head text-2xl font-semibold tracking-[-0.02em] text-on-frame">{rupees(n)}</span>
+            <span className="mt-2 block h-2.5 rounded-full bg-frame-2"><span className="block h-full rounded-full" style={{ width: n ? `max(${(n / top) * 100}%, 4px)` : 0, background: color }} /></span>
           </dd>
         </div>
       ))}

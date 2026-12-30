@@ -4,10 +4,6 @@ export const STAGE_COLOR: Record<Stage, string> = {
   New: 'var(--s1)', Warm: 'var(--s2)', Contacted: 'var(--s3)', Replied: 'var(--s4)', 'Call booked': 'var(--s5)', 'Proposal sent': 'var(--s6)', Won: 'var(--good)', Lost: 'var(--s-lost)',
 };
 
-export const STAGE_ON_INK: Record<Stage, string> = {
-  New: 'var(--f1)', Warm: 'var(--f2)', Contacted: 'var(--f3)', Replied: 'var(--f4)', 'Call booked': 'var(--f5)', 'Proposal sent': 'var(--f6)', Won: '#2fb67c', Lost: '#5b5273',
-};
-
 export const STAGE_MEANS: Record<Stage, string> = {
   New: 'Not contacted yet', Warm: 'Knows us, or was introduced', Contacted: 'We wrote or called, no answer yet', Replied: 'They answered us', 'Call booked': 'A call or meeting is set', 'Proposal sent': 'They have our price', Won: 'They became a client', Lost: 'Not going ahead',
 };

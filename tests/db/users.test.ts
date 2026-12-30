@@ -52,8 +52,11 @@ describe('logins', () => {
     const boss = actorOf(me);
     await expect(inviteUser(partner, f({ email: 'x@example.com', name: 'X' }))).rejects.toThrow('Only the owner');
     await expect(inviteUser(claude, f({ email: 'x@example.com', name: 'X' }))).rejects.toThrow('Only the owner');
-    const { id, token } = await inviteUser(boss, f({ email: 'Bilal@Example.com', partner_id: 'bilal' }));
-    await expect(inviteUser(boss, f({ email: 'bilal@example.com', name: 'B' }))).rejects.toThrow('already a login');
+    // A login is only ever made for a partner, and only for looking.
+    await expect(inviteUser(boss, f({ email: 'x@example.com', name: 'X' }))).rejects.toThrow('Partner is needed');
+    await expect(inviteUser(boss, f({ email: 'x@example.com', partner_id: 'nobody' }))).rejects.toThrow('Choose one of the partners');
+    const { id, token } = await inviteUser(boss, f({ email: 'Bilal@Example.com', partner_id: 'bilal', role: 'owner' }));
+    await expect(inviteUser(boss, f({ email: 'bilal@example.com', partner_id: 'chitra' }))).rejects.toThrow('already a login');
     expect(await inviteInfo(token)).toEqual({ name: 'Bilal', email: 'bilal@example.com' });
     expect(await inviteInfo('nonsense')).toBeNull();
     expect((await listUsers()).find((u) => u.id === id)).toMatchObject({ state: 'invited', role: 'partner' });

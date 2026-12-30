@@ -4,11 +4,13 @@ import { Ban, Copy, Link2Off, PenLine } from 'lucide-react';
 import { cancelEntry, detachProof, restoreEntry } from '@/app/actions';
 import { EntryForm, type EntryValues } from '@/components/forms/entry-form';
 import { WithChoices } from '@/components/forms/parts';
+import { useMayChange } from '@/components/shell/who';
 import { ConfirmButton, useRun } from '@/components/ui/confirm';
 import { DrawerButton } from '@/components/ui/drawer';
 import { toast } from '@/components/ui/toast';
 
 export function EditEntry({ entry, className = 'btn' }: { entry: EntryValues; className?: string }) {
+  if (!useMayChange()) return null;
   return (
     <DrawerButton label="Edit" icon={<PenLine />} title="Edit this entry" className={className}>
       {(close) => <WithChoices>{(choices) => <EntryForm entry={entry} choices={choices} onDone={close} />}</WithChoices>}
@@ -42,6 +44,7 @@ export function TakeOff({ entry, file, title }: { entry: string; file: string; t
 
 /** Copies a ready message, or opens WhatsApp with it. */
 export function AskFor({ name, text }: { name: string; text: string }) {
+  if (!useMayChange()) return null;
   return (
     <span className="flex gap-1.5">
       <a className="btn btn-sm" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener">Ask on WhatsApp</a>

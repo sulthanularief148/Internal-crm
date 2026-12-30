@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Camera, Plus } from 'lucide-react';
-import { InOutInk, MonthBars } from '@/components/charts/money';
+import { InOutBand, MonthBars } from '@/components/charts/money';
 import { BarList } from '@/components/charts/simple';
 import { Balances } from '@/components/money/balances';
 import { EntryList } from '@/components/money/entry-list';
@@ -30,14 +30,14 @@ export default async function MoneyPage() {
     return (
       <Page before="Money" title="The money book is empty." actions={actions}>
         <MoneyTabs here="/money" />
-        <Empty title="Start with the last bill you paid">Take a photo of it and type the amount. The panel works out who is owed what and how much profit there is.</Empty>
+        <Empty title="No bills or payments yet">Every bill and payment stands here with its photo. The panel works out who is owed what and how much profit there is.</Empty>
       </Page>
     );
   }
   const title = m.result < 0 ? `WebFarm has spent ${rupees(-m.result)} more than it received.` : m.result > 0 ? `WebFarm has ${rupees(m.result)} left after all costs.` : 'WebFarm has spent exactly what it received.';
   const open = m.proof.part + m.proof.missing;
   return (
-    <Page before="Money" title={title} actions={actions} band={<InOutInk received={m.received} spent={m.spent} />}>
+    <Page before="Money" title={title} actions={actions} band={<InOutBand received={m.received} spent={m.spent} />}>
       <MoneyTabs here="/money" />
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-10">

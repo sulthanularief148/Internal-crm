@@ -57,10 +57,10 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       ) : filtered ? (
         <Empty title="No task matches that" action={<Link href={withQuery('/tasks', q, { q: null, who: null, agent: null })} className="btn">Show all tasks</Link>} />
       ) : closed ? (
-        <Empty title="Nothing finished yet">Tick a task when it is done, and it moves here.</Empty>
+        <Empty title="Nothing finished yet">A task moves here when it is done.</Empty>
       ) : (
-        <Empty title={list === 'ca' ? 'Write down what to ask the accountant' : 'Nothing to do'} action={<NewTask list={list} className="btn" />}>
-          {list === 'ca' ? 'Questions about tax, GST or the LLP filings can wait here until the next call.' : 'Add the next thing someone has to do, with a day. It shows up on Today when it is due.'}
+        <Empty title={list === 'ca' ? 'No questions for the accountant' : 'Nothing to do'} action={<NewTask list={list} className="btn" />}>
+          {list === 'ca' ? 'Questions about tax, GST or the LLP filings wait here until the next call.' : 'The next things someone has to do stand here, each with a day. A task shows up on Today when it is due.'}
         </Empty>
       )}
     </Page>

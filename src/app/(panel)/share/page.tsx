@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { ShareInbox } from '@/components/files/share-inbox';
+import { NotKept, ShareInbox } from '@/components/files/share-inbox';
 import { Page } from '@/components/shell/page';
 import { dayLabel, todayIn } from '@/lib/dates';
 import { rupees } from '@/lib/money';
+import { can } from '@/server/actor';
 import { listEntries } from '@/server/money';
 import { withUser } from '@/server/session';
 
@@ -12,7 +13,8 @@ const open = (v: string) => v === 'no' || v === 'part';
 
 /** Where a photo lands when it is shared to WebFarm from another app. */
 export default async function SharePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [, [missing, params]] = await withUser(() => Promise.all([listEntries({ proof: 'needed', limit: 200 }), searchParams]));
+  const [user, [missing, params]] = await withUser(() => Promise.all([listEntries({ proof: 'needed', limit: 200 }), searchParams]));
+  if (!can(user, 'change')) return <Page before="Shared from your phone" title="Only the owner can add receipts."><NotKept /></Page>;
   const today = todayIn();
   return (
     <Page before="Shared from your phone" title="Where does this photo belong?">

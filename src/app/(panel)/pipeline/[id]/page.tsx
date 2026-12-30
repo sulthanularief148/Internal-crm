@@ -21,7 +21,6 @@ import { getLead, leadChoices } from '@/server/leads';
 import { projectsOfLead } from '@/server/projects';
 import { withUser } from '@/server/session';
 import { listTasks } from '@/server/tasks';
-import { actorOf } from '@/server/users';
 
 type Props = { params: Promise<{ id: string }> };
 const load = cache(getLead);
@@ -42,15 +41,16 @@ export default async function LeadPage({ params }: Props) {
   const web = webLink(lead.website);
   const mailOk = lead.contact_rule === 'ok' || lead.contact_rule === 'no_chase';
   const open = isOpenStage(lead.stage);
+  const mayChange = can(user, 'change');
   const facts = [['What we noticed', lead.noticed], ['What to offer', lead.offer], ['Notes', lead.notes]].filter((f): f is [string, string] => !!f[1]);
 
   return (
     <Page
-      before={<Link href="/pipeline" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-white"><ArrowLeft className="h-4 w-4" /> Pipeline</Link>}
+      before={<Link href="/pipeline" className="-ml-1 inline-flex items-center gap-1.5 rounded-md px-1 hover:text-on-frame"><ArrowLeft className="h-4 w-4" /> Pipeline</Link>}
       title={lead.company}
       band={
         <>
-          <p className="-mt-3 mb-5 text-on-ink-2">
+          <p className="-mt-3 mb-5 text-on-frame-2">
             {sentence([place, lead.owner && `looked after by ${lead.owner}`, lead.last_touch ? `last contact ${dayLabel(lead.last_touch, today)}` : 'never contacted'].filter(Boolean).join(', '))}
           </p>
           {!lead.deleted_at && <StageSteps id={lead.id} stage={lead.stage} />}
@@ -59,13 +59,13 @@ export default async function LeadPage({ params }: Props) {
     >
       {lead.deleted_at && (
         <div className="note note-warn mb-6 flex flex-wrap items-center justify-between gap-3">
-          This company was removed {agoLabel(lead.deleted_at)}.{can(actorOf(user), 'remove') && <BringBack id={lead.id} />}
+          This company was removed {agoLabel(lead.deleted_at)}.{can(user, 'remove') && <BringBack id={lead.id} />}
         </div>
       )}
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="space-y-10">
           <div>
-            {!lead.deleted_at && (open || lead.next_step ? <NextStep lead={lead} today={today} /> : lead.stage === 'Won' && !projects.length ? (
+            {!lead.deleted_at && (open || lead.next_step ? <NextStep lead={lead} today={today} /> : mayChange && lead.stage === 'Won' && !projects.length ? (
               <Empty title="They are a client now" action={<AddButton kind="project" preset={{ client: lead.company, lead_id: lead.id }}><Plus /> Start their project</AddButton>}>
                 A project keeps the price, the payments and the partner fees in one place.
               </Empty>
@@ -86,7 +86,7 @@ export default async function LeadPage({ params }: Props) {
           </Part>
 
           <Part title="What happened" aside={<LogButton lead={lead} kind="note" className="btn btn-quiet btn-sm"><NotebookPen /> Add a note</LogButton>}>
-            {history.length ? <History items={history} today={today} /> : <p className="text-faint">Nothing written yet. Log the first call or message, and it shows here.</p>}
+            {history.length ? <History items={history} today={today} /> : <p className="text-faint">Nothing yet. Every call and message shows here.</p>}
           </Part>
         </div>
 
@@ -113,7 +113,7 @@ export default async function LeadPage({ params }: Props) {
             </dl>
           )}
           {lead.enquiry_id && !open && !lead.next_step && <Link href={`/enquiries/${lead.enquiry_id}`} className="btn">Read their enquiry</Link>}
-          {!lead.deleted_at && can(actorOf(user), 'remove') && <RemoveLead id={lead.id} company={lead.company} />}
+          {!lead.deleted_at && can(user, 'remove') && <RemoveLead id={lead.id} company={lead.company} />}
         </div>
       </div>
     </Page>

@@ -45,14 +45,14 @@ describe('pipeline', () => {
 
   it('changes only what was sent, and writes nothing when nothing changed', async () => {
     const before = (await historyOf('lead', id)).length;
-    await updateLead(partner, id, f({ city: 'Madurai' }, true));
-    await updateLead(partner, id, f({ city: 'Madurai' }, true));
+    await updateLead(owner, id, f({ city: 'Madurai' }, true));
+    await updateLead(owner, id, f({ city: 'Madurai' }, true));
     expect(await getLead(id)).toMatchObject({ city: 'Madurai', phone: '98765 43210' });
     expect((await historyOf('lead', id)).length).toBe(before + 1);
   });
 
   it('ignores fields that are not on the list', async () => {
-    await updateLead(partner, id, f({ deleted_at: 'x', id: 'lead_other', notes: 'ok' }, true));
+    await updateLead(owner, id, f({ deleted_at: 'x', id: 'lead_other', notes: 'ok' }, true));
     expect(await getLead(id)).toMatchObject({ id, deleted_at: null, notes: 'ok' });
   });
 

@@ -2,6 +2,7 @@
 
 import { PenLine, Target } from 'lucide-react';
 import { saveTargets, saveWeek } from '@/app/actions';
+import { useMayChange } from '@/components/shell/who';
 import { DrawerButton } from '@/components/ui/drawer';
 import { ActionForm, Area, Foot, Money, Submit, Text } from '@/components/ui/form';
 import { dayLabel } from '@/lib/dates';
@@ -12,6 +13,7 @@ import type { Week } from '@/server/weeks';
 const FIELDS = [['touches', 'Contacts'], ['conversations', 'Conversations'], ['meetings', 'Meetings'], ['proposals', 'Proposals'], ['wins', 'Wins']] as const;
 
 export function EditWeek({ week, label, className = 'btn btn-quiet btn-sm' }: { week: Week; label?: string; className?: string }) {
+  if (!useMayChange()) return null;
   return (
     <DrawerButton label={label} icon={<PenLine />} ariaLabel={label ? undefined : `Change the week of ${dayLabel(week.week)}`} title={`Week of ${dayLabel(week.week)}`} className={className}>
       {(close) => (

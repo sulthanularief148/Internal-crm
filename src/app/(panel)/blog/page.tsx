@@ -14,7 +14,6 @@ import { plural, sentence } from '@/lib/words';
 import { can } from '@/server/actor';
 import { blogStats, listDrafts, listPosts } from '@/server/blogs';
 import { withUser } from '@/server/session';
-import { actorOf } from '@/server/users';
 
 export const metadata: Metadata = { title: 'Blog' };
 
@@ -25,7 +24,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const today = todayIn();
   const from = addDays(today, 1 - DAYS);
   const [user, [posts, drafts, stats]] = await withUser(() => Promise.all([listPosts(), listDrafts(), blogStats(from)]));
-  const mayPublish = can(actorOf(user), 'publish');
+  const [mayChange, mayPublish] = [can(user, 'change'), can(user, 'publish')];
   const reads = stats.days.reduce((n, d) => n + d.n, 0);
   const days = Array.from({ length: DAYS }, (_, i) => {
     const day = addDays(from, i);
@@ -43,10 +42,10 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   const day = (at: string) => dayLabel(todayIn(TIME_ZONE, new Date(at)), today);
 
   return (
-    <Page before="Blog" title={title} actions={<><Link href="/blog/new" className="btn btn-main"><Plus /> New article</Link><a href={ARTICLE_SITE} target="_blank" rel="noopener" className="btn"><ExternalLink /> See it live</a></>}>
+    <Page before="Blog" title={title} actions={<>{mayChange && <Link href="/blog/new" className="btn btn-main"><Plus /> New article</Link>}<a href={ARTICLE_SITE} target="_blank" rel="noopener" className="btn"><ExternalLink /> See it live</a></>}>
       <div className="space-y-12">
         {drafts.length > 0 && (
-          <Part title={drafts.length === 1 ? 'One draft to check' : `${sentence(plural(drafts.length, 'draft'))} to check`}>
+          <Part title={`${sentence(plural(drafts.length, 'draft'))} ${mayChange ? 'to check' : 'not published yet'}`}>
             <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {drafts.map((d) => (
                 <li key={d.id} className="board flex flex-col gap-3 p-4 sm:p-5">
@@ -57,7 +56,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[0.8125rem] text-faint">{[BLOG_CATEGORY_LABEL[d.category] ?? d.category, d.source === 'manual' ? 'saved by hand' : 'written by Claude', agoLabel(d.created_at)].join(', ')}</span>
                     <span className="flex items-center gap-1">
-                      <Link href={`/blog/drafts/${d.id}`} className="btn btn-sm">Read and change</Link>
+                      <Link href={`/blog/drafts/${d.id}`} className="btn btn-sm">{mayChange ? 'Read and change' : 'Read'}</Link>
                       {mayPublish && <><PublishDraft id={d.id} title={d.title} /><DiscardDraft id={d.id} title={d.title} /></>}
                     </span>
                   </div>
@@ -111,7 +110,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
               ) : <Empty title="No article matches that" action={<Link href="/blog" className="btn">Show all articles</Link>} />}
               {found.length > limit && <Link href={withQuery('/blog', q, { show: limit + 25 })} scroll={false} className="btn mt-4">Show more, {found.length - limit} left</Link>}
             </>
-          ) : <Empty title="Write the first article" action={<Link href="/blog/new" className="btn"><Plus /> New article</Link>}>It goes live on webfarmtech.com/insights when you publish it.</Empty>}
+          ) : <Empty title="No articles yet" action={mayChange && <Link href="/blog/new" className="btn"><Plus /> New article</Link>}>An article goes live on webfarmtech.com/insights when it is published.</Empty>}
         </Part>
       </div>
     </Page>

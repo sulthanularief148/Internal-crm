@@ -8,6 +8,7 @@ import { ChangePassword, Disconnect, ImportFile, ImportSwitch, Install, Invite, 
 import { CopyText } from '@/components/subscriber-tools';
 import { EditTargets } from '@/components/weekly/week-tools';
 import { agoLabel } from '@/lib/dates';
+import { chosenTheme } from '@/lib/theme';
 import { plural, sentence } from '@/lib/words';
 import { baseUrl, mcpUrl } from '@/server/api';
 import { importState, rowCounts } from '@/server/importer';
@@ -44,7 +45,7 @@ function Setting({ id, title, text, children }: { id?: string; title: string; te
 export default async function SettingsPage() {
   const address = mcpUrl(baseUrl({ headers: await headers() }));
   const [user, [logins, keys, targets, old, rows, partners]] = await withUser(() => Promise.all([listUsers(), listKeys(), readTargets(), importState(), rowCounts(), listPartners()]));
-  const theme = (await cookies()).get('wf_theme')?.value;
+  const theme = chosenTheme((await cookies()).get('wf_theme')?.value);
   const owner = user.role === 'owner';
   const working = logins.filter((l) => l.state === 'ready');
   const claude = keys.length > 0;
@@ -57,8 +58,8 @@ export default async function SettingsPage() {
       <Setting title="You" text={me ? <>{user.email}<br />Partner {me.name}</> : user.email}>
         <div className="space-y-6">
           {owner && !me && free.length > 0 && <WhoAmI partners={free} />}
-          <MyName name={user.name} />
-          <ThemePicker now={theme === 'light' || theme === 'dark' ? theme : 'auto'} />
+          {owner && <MyName name={user.name} />}
+          <ThemePicker now={theme ?? 'auto'} />
           <div className="flex flex-wrap gap-2"><ChangePassword /><SignOutOthers /></div>
         </div>
       </Setting>
@@ -68,7 +69,7 @@ export default async function SettingsPage() {
       </Setting>
 
       {owner && (
-        <Setting id="logins" title="Logins" text="Each partner signs in with their own email, so the history shows who did what.">
+        <Setting id="logins" title="Logins" text="Each partner signs in with their own email. They can look at everything and change nothing.">
           <ul className="board rows">
             {logins.map((l) => {
               const [tone, label] = STATE[l.state];
@@ -76,7 +77,7 @@ export default async function SettingsPage() {
               return (
                 <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3">
                   <span className="min-w-0 flex-1 basis-52">
-                    <span className="flex flex-wrap items-center gap-2"><b className="truncate">{l.name}</b><span className={`chip ${tone}`}>{label}</span></span>
+                    <span className="flex flex-wrap items-center gap-2"><b className="truncate">{l.name}</b><span className={`chip ${tone}`}>{label}</span><span className={`chip ${l.role === 'owner' ? 'chip-violet' : ''}`}>{l.role === 'owner' ? 'Can change everything' : 'Can only look'}</span></span>
                     <span className="block truncate text-[0.8125rem] text-faint">
                       {[l.email, partner && partner.name !== l.name ? `partner ${partner.name}` : '', l.id === user.id ? 'this is you' : l.last_seen_at ? `last here ${agoLabel(l.last_seen_at)}` : ''].filter(Boolean).join(', ')}
                     </span>
@@ -86,7 +87,9 @@ export default async function SettingsPage() {
               );
             })}
           </ul>
-          <div className="mt-4"><Invite partners={free} /></div>
+          <div className="mt-4">
+            {free.length ? <Invite partners={free} /> : <p className="text-sm text-faint">{partners.length ? 'Every partner has a login.' : <>Add the partners first, on the page <Link href="/partners" className="link">Partners</Link>.</>}</p>}
+          </div>
         </Setting>
       )}
 

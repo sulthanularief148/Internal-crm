@@ -2,18 +2,17 @@
 
 import { useEffect, useOptimistic, useRef, useTransition } from 'react';
 import { moveLead } from '@/app/actions';
+import { useMayChange } from '@/components/shell/who';
 import { toast } from '@/components/ui/toast';
 import type { Result } from '@/lib/result';
 import { STAGES, type Stage } from '@/lib/sales';
-import { STAGE_MEANS, STAGE_ON_INK } from './stage';
-
-/** The chosen stage sits on white in both themes, so it uses the light colours. */
-const ON_WHITE: Record<Stage, string> = { New: '#c2a7fe', Warm: '#af86ff', Contacted: '#9b5aff', Replied: '#8800fa', 'Call booked': '#6800c1', 'Proposal sent': '#43087f', Won: '#12915a', Lost: '#6c6484' };
+import { STAGE_COLOR, STAGE_MEANS } from './stage';
 
 const LOST: Result = { ok: false, message: 'No connection. Nothing was moved', at: 0 };
 
 /** The way from first contact to client. Tap a stage to move the company there. */
 export function StageSteps({ id, stage: saved }: { id: string; stage: Stage }) {
+  const mayChange = useMayChange();
   const [pending, start] = useTransition();
   const [stage, show] = useOptimistic(saved);
   const row = useRef<HTMLDivElement>(null);
@@ -21,7 +20,7 @@ export function StageSteps({ id, stage: saved }: { id: string; stage: Stage }) {
 
   useEffect(() => {
     const el = row.current;
-    const here = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const here = el?.querySelector<HTMLElement>('[data-here]');
     if (el && here) el.scrollLeft = here.offsetLeft - el.clientWidth / 2 + here.clientWidth / 2;
   }, []);
 
@@ -36,13 +35,22 @@ export function StageSteps({ id, stage: saved }: { id: string; stage: Stage }) {
   }
 
   return (
-    <div className="steps" role="group" aria-label="Stage" ref={row}>
-      {STAGES.map((s, i) => (
-        <button key={s} type="button" className="step" aria-pressed={s === stage} data-past={i < at && stage !== 'Lost' ? '' : undefined} disabled={pending} onClick={() => go(s)} title={STAGE_MEANS[s]}>
-          <span className="stroke" style={{ color: s === stage ? ON_WHITE[s] : STAGE_ON_INK[s] }} aria-hidden="true" />
-          {s}
-        </button>
-      ))}
+    <div className="steps" role={mayChange ? 'group' : 'list'} aria-label="Stage" ref={row}>
+      {STAGES.map((s, i) => {
+        const here = s === stage;
+        const look = { className: 'step', title: STAGE_MEANS[s], 'data-here': here ? '' : undefined, 'data-past': i < at && stage !== 'Lost' ? '' : undefined };
+        const inside = (
+          <>
+            <span className="stroke" style={{ color: STAGE_COLOR[s] }} aria-hidden="true" />
+            {s}
+          </>
+        );
+        return mayChange ? (
+          <button key={s} type="button" {...look} aria-pressed={here} disabled={pending} onClick={() => go(s)}>{inside}</button>
+        ) : (
+          <span key={s} role="listitem" {...look} aria-current={here ? 'step' : undefined}>{inside}</span>
+        );
+      })}
     </div>
   );
 }

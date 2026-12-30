@@ -8,23 +8,9 @@ import { Drawer } from '@/components/ui/drawer';
 import { ActionForm, Area, Picks, Submit, Text, useFormState } from '@/components/ui/form';
 import { ARTICLE_SITE, countWords, readTime, type ArticleSection } from '@/lib/article';
 import { BLOG_CATEGORIES, BLOG_CATEGORY_LABEL } from '@/lib/enquiries';
-
-export interface ArticleValues {
-  title: string;
-  category: string;
-  summary: string;
-  banner_url: string;
-  author: string;
-  read_time: string;
-  seo_keywords: string;
-  meta_description: string;
-  sections: ArticleSection[];
-}
+import { ArticleText, isPicture, pictureUrl, type ArticleValues } from './article';
 
 type Keyed = ArticleSection & { key: number };
-
-const isPicture = (u: string) => /^https:\/\/\S+$/.test(u) || /^\/[^/\\]\S*$/.test(u);
-const pictureUrl = (u: string) => (u.startsWith('/') ? `https://webfarmtech.com${u}` : u);
 
 function SectionsError() {
   const { errors } = useFormState();
@@ -148,19 +134,7 @@ export function Editor({ start, post, draft, mayPublish }: { start: ArticleValue
       </ActionForm>
 
       <Drawer open={preview} onClose={() => setPreview(false)} title="Preview" wide>
-        <article className="text-[1.0625rem] leading-relaxed">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {isPicture(banner) && <img src={pictureUrl(banner)} alt="" className="mb-6 aspect-[1200/630] w-full rounded-2xl object-cover" />}
-          <h1 className="text-[1.75rem] leading-tight tracking-[-0.02em]">{title || 'The title'}</h1>
-          {sections.map((s) => (
-            <section key={s.key} className="mt-6">
-              {s.subtitle && <h2 className="text-[1.3125rem]">{s.subtitle}</h2>}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {isPicture(s.image_url) && <img src={pictureUrl(s.image_url)} alt="" className="mt-3 w-full rounded-2xl" />}
-              <p className="mt-2 whitespace-pre-line">{s.text}</p>
-            </section>
-          ))}
-        </article>
+        <ArticleText title={title || 'The title'} banner={banner} sections={sections} />
         <p className="hint mt-8">The website uses its own fonts and spacing, so it looks a little different there. Its address starts with {ARTICLE_SITE.replace('https://', '')}.</p>
       </Drawer>
     </div>
