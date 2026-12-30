@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { FileQuestion, Inbox, Newspaper, Plus, Vote } from 'lucide-react';
+import { FileQuestion, Newspaper, Plus, Vote } from 'lucide-react';
 import { InOut } from '@/components/charts/money';
 import { Meter } from '@/components/charts/simple';
 import { ContactList } from '@/components/pipeline/contact-list';
@@ -33,33 +33,39 @@ export default async function TodayPage() {
   if (empty) return <FirstDay day={t.day} />;
   const couldBe = user.role === 'owner' && !user.partner_id ? await partnersWithoutLogin() : [];
 
-  // Today first, so what is late can never hide it.
-  const contacts = [...t.now, ...t.late];
+  const old = t.due.filter((l) => l.next_date! < t.day).length;
   const mine = t.tasks.filter((x) => x.status !== 'waiting');
   const due = mine.filter((x) => x.due === t.day);
   const late = mine.filter((x) => x.due! < t.day);
   const tasks = [...due, ...late, ...mine.filter((x) => x.due! > t.day), ...t.tasks.filter((x) => x.status === 'waiting')];
   const m = t.money;
   const left = t.waiting;
+  // Someone who just wrote to us comes before everyone else. The companies come in the order to work in.
+  const [wrote, contacts] = [t.enquiries.slice(0, 3), t.due.slice(0, 8)];
 
   return (
     <Page
       before={longDayLabel(t.day)}
-      title={dayLine({ companies: t.now.length, tasks: due.length }, { companies: t.late.length, tasks: late.length }) ?? quiet(t)}
-      band={<Field marks={t.marks} today={t.day} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} grow closed={false} />}
+      title={dayLine({ enquiries: left.enquiries, companies: t.due.length - old, tasks: due.length }, { companies: old, tasks: late.length }) ?? quiet(t)}
+      band={<Field marks={t.marks} today={t.day} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} grow small closed={false} />}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-10">
           {couldBe.length > 0 && <WhoAmI partners={couldBe} />}
           <Part title="Contact today" aside={<Link href="/pipeline?due=today" className="link text-sm">Open in Pipeline</Link>}>
-            {contacts.length ? (
-              <ContactList leads={contacts.slice(0, 8)} today={t.day} />
+            {wrote.length + contacts.length ? (
+              <ContactList enquiries={wrote} leads={contacts} today={t.day} />
             ) : (
               <Empty title="No one to contact today" action={<AddButton kind="touch" className="btn">Log a call</AddButton>}>
                 Give a company a next step with a date, and it shows up here on that day.
               </Empty>
             )}
-            {contacts.length > 8 && <Link href="/pipeline?due=today" className="btn mt-3">Show all {contacts.length}</Link>}
+            {(left.enquiries > wrote.length || t.due.length > contacts.length) && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {left.enquiries > wrote.length && <Link href="/enquiries?status=New" className="btn">Show all {left.enquiries} new enquiries</Link>}
+                {t.due.length > contacts.length && <Link href="/pipeline?due=today" className="btn">Show all {t.due.length} companies</Link>}
+              </div>
+            )}
           </Part>
 
           <Part title="Tasks" aside={<Link href="/tasks" className="link text-sm">All tasks</Link>}>
@@ -106,10 +112,9 @@ export default async function TodayPage() {
             </div>
           </Part>
 
-          {(left.enquiries > 0 || left.drafts > 0 || left.proof > 0 || left.votes.length > 0) && (
+          {(left.drafts > 0 || left.proof > 0 || left.votes.length > 0) && (
             <Part title="Waiting for you">
               <ul className="board rows">
-                {left.enquiries > 0 && <Wait href="/enquiries?status=New" icon={<Inbox />} text={`${sentence(plural(left.enquiries, 'new enquiry', 'new enquiries'))} from the website`} />}
                 {left.drafts > 0 && <Wait href="/blog" icon={<Newspaper />} text={`${sentence(plural(left.drafts, 'article'))} ready to check and publish`} />}
                 {left.proof > 0 && <Wait href="/money/receipts" icon={<FileQuestion />} text={`${sentence(plural(left.proof, 'money entry', 'money entries'))} without full proof`} detail={`Worth ${rupees(left.proof_paise)}`} />}
                 {left.votes.map((v) => <Wait key={v.id} href="/partners#decisions" icon={<Vote />} text={v.title} detail={`Waiting for ${andList(v.names)}`} />)}

@@ -388,7 +388,7 @@ export async function addEnquiryNote(form: FormData): Promise<Result> {
 export async function enquiryToPipeline(id: number): Promise<Result> {
   return act(async (actor) => {
     const { id: lead, known } = await enquiries.enquiryToPipeline(actor, id);
-    return { id: lead, message: known ? 'Already in the pipeline. The enquiry is noted there' : 'Added to the pipeline' };
+    return { id: lead, message: known ? 'Already in the pipeline. The enquiry is noted there, to answer today' : 'Added to the pipeline, to answer today' };
   });
 }
 

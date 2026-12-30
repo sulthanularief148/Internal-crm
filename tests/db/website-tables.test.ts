@@ -124,7 +124,8 @@ describe('what the website saves by itself', () => {
   it('puts such an enquiry into the pipeline without talking about a budget nobody gave', async () => {
     const { id } = await enquiryToPipeline(owner, 25);
     expect(await getLead(id)).toMatchObject({ company: 'Example Traders', offer: 'Software Consultation', email: 'farida@example.com' });
-    expect((await getEnquiry(25))!.status).toBe('Contacted');
+    // No longer new, and it does not claim that somebody contacted them.
+    expect((await getEnquiry(25))!.status).toBe('Qualified');
   });
 
   it('counts a newsletter reader once they have opened the link, with or without a name', async () => {

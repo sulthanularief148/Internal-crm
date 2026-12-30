@@ -1,6 +1,7 @@
 'use client';
 
-import { CalendarPlus, PenLine } from 'lucide-react';
+import Link from 'next/link';
+import { CalendarPlus, Inbox, PenLine } from 'lucide-react';
 import { saveLead } from '@/app/actions';
 import { DrawerButton } from '@/components/ui/drawer';
 import { Due } from '@/components/ui/due';
@@ -12,6 +13,7 @@ export interface NextValues extends LeadBrief {
   next_step: string | null;
   next_date: string | null;
   next_time: string | null;
+  enquiry_id: number | null;
 }
 
 function StepForm({ lead, close }: { lead: NextValues; close: () => void }) {
@@ -43,6 +45,7 @@ export function NextStep({ lead, today }: { lead: NextValues; today: string }) {
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-1.5">
         <LeadActions lead={lead} words />
+        {lead.enquiry_id && <Link href={`/enquiries/${lead.enquiry_id}`} className="btn btn-quiet"><Inbox /> Read their enquiry</Link>}
         {lead.next_date && lead.next_date >= today && (
           <a className="btn btn-quiet" target="_blank" rel="noopener" href={calendarLink({ title: `${lead.next_step ?? 'Contact'}: ${lead.company}`, day: lead.next_date, time: lead.next_time, details: lead.phone ?? undefined })}><CalendarPlus /> Add to calendar</a>
         )}

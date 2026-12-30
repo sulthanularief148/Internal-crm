@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayIn } from '@/lib/dates';
 import { exec, one, query } from '@/server/db';
 import {
   blogStats, discardDraft, getDraft, getPost, insertDraft, listDrafts, listPosts, parseSections, publishDraft, publishPost, saveDraft, unpublishPost, updatePost,
@@ -73,6 +74,32 @@ describe('enquiries from the website', () => {
     expect(note.actor).toBe('Bilal');
     expect(note.detail).toContain('We need a new site.');
     expect((await listEnquiries({ q: 'imran' })).rows[0].pipeline_id).toBe(known);
+  });
+
+  it('keeps an enquiry on the list for today until someone answers it', async () => {
+    const { id: fresh } = await insertEnquiry({ name: 'Hema', email: 'hema@example.com', service_required: 'Online shop', description: 'Can you call me?', budget: 'Not sure' }, []);
+    const { id: lead } = await enquiryToPipeline(claude, fresh);
+    expect(await getLead(lead)).toMatchObject({ company: 'Hema', stage: 'Warm', next_step: 'Answer their enquiry', next_date: todayIn() });
+    // Nobody has contacted them yet, so the enquiry does not say so either.
+    expect((await getEnquiry(fresh))!.status).toBe('Qualified');
+  });
+
+  it('keeps the plan we had when a company we know writes again', async () => {
+    const known = await createLead(owner, f({ company: 'Jade Jewels', email: 'jade@example.com', stage: 'Call booked', next_step: 'Show the first design', next_date: '2030-01-07', next_time: '16:30' }));
+    const { id: more } = await insertEnquiry({ name: 'Jaya', email: 'jade@example.com', service_required: 'Mobile app', description: 'We also need an app.', budget: 'Not sure' }, []);
+    await enquiryToPipeline(owner, more);
+    expect(await getLead(known)).toMatchObject({ stage: 'Call booked', next_step: 'Answer their new enquiry. Then: Show the first design, 7 Jan 2030 at 4:30 pm', next_date: todayIn(), next_time: null });
+  });
+
+  it('opens a client or a lost company again when they write about something new', async () => {
+    for (const [company, stage] of [['Kiln Pottery', 'Won'], ['Lotus Lamps', 'Lost']]) {
+      const email = `${company.slice(0, 4).toLowerCase()}@example.com`;
+      const known = await createLead(owner, f({ company, email, stage }));
+      const { id: again } = await insertEnquiry({ name: 'Kiran', email, service_required: 'Website', description: 'A second site, please.', budget: 'Not sure' }, []);
+      await enquiryToPipeline(owner, again);
+      expect(await getLead(known)).toMatchObject({ company, stage: 'Warm', next_step: 'Answer their new enquiry', next_date: todayIn() });
+      expect((await historyOf('lead', known)).map((h) => h.summary)).toContain(`Moved from ${stage} to Warm`);
+    }
   });
 
   it('removes a person for good, with their files', async () => {

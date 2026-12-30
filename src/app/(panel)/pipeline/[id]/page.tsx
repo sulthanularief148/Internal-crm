@@ -112,7 +112,7 @@ export default async function LeadPage({ params }: Props) {
               {facts.map(([k, v]) => <div key={k}><dt className="font-head font-semibold text-text">{k}</dt><dd className="prose-text mt-1">{v}</dd></div>)}
             </dl>
           )}
-          {lead.enquiry_id && <Link href={`/enquiries/${lead.enquiry_id}`} className="btn">Open their website enquiry</Link>}
+          {lead.enquiry_id && !open && !lead.next_step && <Link href={`/enquiries/${lead.enquiry_id}`} className="btn">Read their enquiry</Link>}
           {!lead.deleted_at && can(actorOf(user), 'remove') && <RemoveLead id={lead.id} company={lead.company} />}
         </div>
       </div>

@@ -174,7 +174,7 @@ describe('what Claude can do', async () => {
     expect((await call('add_company', { company: 'Coral Bay Foods' })).text).toContain('already in the pipeline');
     const logged = await call('log_contact', { company: 'dina', kind: 'call', result: 'talked', note: 'Wants a price', next_step: 'Send the price', next_date: '2020-01-02', next_time: '11:00' });
     expect(logged.out.company).toMatchObject({ company: 'Coral Bay Foods', stage: 'Replied', next_step: 'Send the price', next_time: '11:00' });
-    expect((await call('today')).out.late[0].company).toBe('Coral Bay Foods');
+    expect((await call('today')).out.to_contact).toMatchObject({ total: 1, late: 1, first: [{ company: 'Coral Bay Foods', next_date: '2020-01-02' }] });
     expect((await call('find', { text: 'coral' })).out[0]).toMatchObject({ type: 'company', title: 'Coral Bay Foods' });
   });
 
@@ -198,7 +198,7 @@ describe('what Claude can do', async () => {
     expect(b.out.no).toBe(a.out.entry.no);
     expect(b.out.note).toContain('already saved');
     expect((await call('find', { text: '₹500' })).out).toMatchObject([{ type: 'entry', title: 'Company seal' }]);
-    expect((await call('money_summary')).out).toMatchObject({ spent: 500, partners: expect.arrayContaining([expect.objectContaining({ name: 'Asha', webfarm_owes: 500 })]) });
+    expect((await call('money_summary')).out).toMatchObject({ spent: 500, partners: expect.arrayContaining([expect.objectContaining({ name: 'Asha', webfarm_owes: 500, owes_webfarm: 0 })]) });
   });
 
   it('reads an amount as people write it, and puts up with odd numbers', async () => {
@@ -274,8 +274,30 @@ describe('what Claude can do', async () => {
     await call('update_enquiry', { id, status: 'Contacted', note: 'Called back' });
     expect((await call('get_enquiry', { id })).out).toMatchObject({ status: 'Contacted', notes: [expect.objectContaining({ text: 'Called back' })] });
     expect((await call('enquiry_to_pipeline', { id })).out.page).toContain('/pipeline/lead_');
-    expect((await call('get_company', { company: 'Farah Cakes' })).out.stage).toBe('Warm');
+    // Someone called them back already, so the next step does not ask to answer them.
+    expect((await call('get_company', { company: 'Farah Cakes' })).out).toMatchObject({ stage: 'Warm', next_step: 'Follow up on their enquiry', next_date: todayIn() });
     expect((await call('history', { who: 'claude', limit: 5 })).out.length).toBe(5);
+  });
+
+  it('starts the day with new enquiries by name, then the best chances, and says who owes whom', async () => {
+    await insertEnquiry({ name: 'Gopal', email: 'gopal@example.com', company_name: 'Gopal Tours', service_required: 'Booking app', description: 'Call me.', budget: 'Not specified' }, []);
+    for (let i = 1; i <= 26; i++) await call('add_company', { company: `Stranger ${i}`, fit: 5, next_step: 'Call', next_date: todayIn() });
+    await call('add_money', { kind: 'client', what: 'Paid to a partner', amount: 300, to: 'Bilal', on_date: '2026-12-28' });
+    const t = (await call('today')).out;
+    expect(t.new_enquiries).toMatchObject({ total: 1, first: [{ name: 'Gopal', company: 'Gopal Tours', wants: 'Booking app', page: expect.stringMatching(/^https:\/\/panel\.example\.com\/enquiries\/\d+$/) }] });
+    // The late one that answered us comes before 26 strangers, and so does the enquiry that was moved to the pipeline.
+    expect(t.to_contact).toMatchObject({ total: 29, late: 2 });
+    expect(t.to_contact.first.map((c: { company: string }) => c.company).slice(0, 3)).toEqual(['Farah Cakes', 'Coral Bay Foods', 'Stranger 1']);
+    expect(t.to_contact.first).toHaveLength(25);
+    expect(t.money.owes_webfarm).toEqual({ Bilal: 300 });
+    expect(Object.values(t.money.webfarm_owes as Record<string, number>).every((n) => n > 0)).toBe(true);
+    expect(t.money.webfarm_owes.Bilal).toBeUndefined();
+  });
+
+  it('says which company a change was about', async () => {
+    await call('log_contact', { company: 'Stranger 1', kind: 'call', result: 'no_answer' });
+    expect((await call('history', { limit: 2 })).out).toMatchObject([{ what: 'Moved from New to Contacted', about: 'Stranger 1' }, { what: 'Call: no answer', about: 'Stranger 1' }]);
+    expect((await call('history', { text: 'Paid to a partner', limit: 1 })).out[0]).not.toHaveProperty('about');
   });
 
   it('gives an address for the old records only while the import is open', async () => {

@@ -16,5 +16,8 @@ describe('words', () => {
     expect(dayLine(none, { companies: 3, tasks: 0 })).toBe('Nothing new for today. Three companies are late.');
     expect(dayLine(none, { companies: 0, tasks: 1 })).toBe('Nothing new for today. One task is late.');
     expect(dayLine(none, none)).toBeNull();
+    // Someone who just wrote to us is named first.
+    expect(dayLine({ enquiries: 2, companies: 10, tasks: 5 }, { companies: 40, tasks: 0 })).toBe('Two new enquiries, 10 companies and five tasks for today. 40 more are late.');
+    expect(dayLine({ enquiries: 1, companies: 0, tasks: 0 }, none)).toBe('One new enquiry for today.');
   });
 });

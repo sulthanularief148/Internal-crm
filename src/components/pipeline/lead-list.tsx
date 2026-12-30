@@ -10,8 +10,7 @@ import { StageTag } from './stage';
 function groupOf(l: LeadRow, today: string): string {
   if (!isOpenStage(l.stage)) return 'Closed';
   if (!l.next_date) return 'No next step yet';
-  if (l.next_date < today) return 'Late';
-  if (l.next_date === today) return 'Today';
+  if (l.next_date <= today) return 'Due now, best chances first';
   return l.next_date <= addDays(today, 7) ? 'In the next 7 days' : 'Later';
 }
 

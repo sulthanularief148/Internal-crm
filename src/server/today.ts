@@ -3,6 +3,7 @@ import { addDays, todayIn } from '@/lib/dates';
 import { summarise, type MoneySummary } from '@/lib/ledger';
 import type { Stage } from '@/lib/sales';
 import { query } from './db';
+import { listEnquiries, type EnquiryRow } from './enquiries';
 import { dueLeads, pipelineMarks, type LeadRow } from './leads';
 import { ledgerRows } from './money';
 import { listTasks, type Task } from './tasks';
@@ -19,8 +20,10 @@ export interface Waiting {
 
 export interface Today {
   day: string;
-  late: LeadRow[];
-  now: LeadRow[];
+  /** The newest enquiries that nobody has looked at. How many there are is in `waiting`. */
+  enquiries: EnquiryRow[];
+  /** Companies to contact now, today's and late ones, in the order to work in. */
+  due: LeadRow[];
   soon: LeadRow[];
   tasks: Task[];
   money: MoneySummary;
@@ -63,7 +66,8 @@ export async function waiting(): Promise<Waiting> {
 /** Everything the first screen needs, read side by side. */
 export async function today(): Promise<Today> {
   const day = todayIn();
-  const [due, tasks, book, marks, weeks, targets, left] = await Promise.all([
+  const [enquiries, leads, tasks, book, marks, weeks, targets, left] = await Promise.all([
+    listEnquiries({ status: 'New', limit: 5 }),
     dueLeads(addDays(day, 6), 200),
     listTasks({ list: 'team', due: 'week', limit: 60 }),
     ledgerRows(),
@@ -74,9 +78,9 @@ export async function today(): Promise<Today> {
   ]);
   return {
     day,
-    late: due.filter((l) => l.next_date! < day),
-    now: due.filter((l) => l.next_date === day),
-    soon: due.filter((l) => l.next_date! > day),
+    enquiries: enquiries.rows,
+    due: leads.filter((l) => l.next_date! <= day),
+    soon: leads.filter((l) => l.next_date! > day),
     tasks,
     money: summarise(book),
     marks,

@@ -26,13 +26,14 @@ export function share(part: number, whole: number): number {
 interface Work {
   companies: number;
   tasks: number;
+  enquiries?: number;
 }
 
-/** What the day asks for: "10 companies and five tasks for today. 40 more are late." */
+/** What the day asks for: "One new enquiry, 10 companies and five tasks for today. 40 more are late." */
 export function dayLine(now: Work, late: Work): string | null {
-  const say = (w: Work) => sentence(andList([w.companies && plural(w.companies, 'company', 'companies'), w.tasks && plural(w.tasks, 'task')].filter(Boolean) as string[]));
+  const say = (w: Work) => sentence(andList([w.enquiries && plural(w.enquiries, 'new enquiry', 'new enquiries'), w.companies && plural(w.companies, 'company', 'companies'), w.tasks && plural(w.tasks, 'task')].filter(Boolean) as string[]));
   const old = late.companies + late.tasks;
   const are = old === 1 ? 'is' : 'are';
-  if (now.companies + now.tasks) return `${say(now)} for today.${old ? ` ${sentence(count(old))} more ${are} late.` : ''}`;
+  if ((now.enquiries ?? 0) + now.companies + now.tasks) return `${say(now)} for today.${old ? ` ${sentence(count(old))} more ${are} late.` : ''}`;
   return old ? `Nothing new for today. ${say(late)} ${are} late.` : null;
 }

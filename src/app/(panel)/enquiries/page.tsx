@@ -23,7 +23,7 @@ export default async function EnquiriesPage({ searchParams }: { searchParams: Pr
   );
   const all = counts.reduce((n, c) => n + Number(c.n), 0);
   const fresh = Number(counts.find((c) => c.status === 'New')?.n ?? 0);
-  const title = fresh ? `${sentence(plural(fresh, 'new enquiry', 'new enquiries'))} ${fresh === 1 ? 'is' : 'are'} waiting for an answer.` : all ? 'Every enquiry has been answered.' : 'No enquiries from the website yet.';
+  const title = fresh ? `${sentence(plural(fresh, 'new enquiry', 'new enquiries'))} ${fresh === 1 ? 'is' : 'are'} waiting for an answer.` : all ? 'Every enquiry has been looked at.' : 'No enquiries from the website yet.';
   return (
     <Page before="Enquiries from the website" title={title} actions={all > 0 && <a download href="/export/enquiries" className="btn"><Download /> Download for Excel</a>}>
       {all > 0 && (

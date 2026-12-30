@@ -308,18 +308,27 @@ html[data-theme="dark"] { color-scheme: dark; }
   /* One line to swipe through on a phone, where the list matters more. */
   @media (max-width: 1023px) { .field-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding: 4px 1rem 0; } }
   .plot { display: block; flex: none; max-width: 100%; border-radius: 8px; }
-  .plot .strokes { display: flex; flex-wrap: wrap; gap: 5px 5px; padding: 2px 8px 2px 8px; min-height: 26px; }
-  .stroke { position: relative; width: 4px; height: 22px; border-radius: 1.5px; transform: skewX(32.8deg); background: currentColor; transition: height 0.2s var(--ease); }
+  .plot .strokes { display: flex; flex-wrap: wrap; gap: 5px 5px; padding: 2px 8px 2px 8px; min-height: 26px; max-width: calc(var(--row, 200) * 9px + 20px); }
+  .stroke { --h: 22px; position: relative; width: 4px; height: var(--h); border-radius: 1.5px; transform: skewX(32.8deg); background: currentColor; transition: height 0.2s var(--ease); }
   .stroke-late::after { content: ""; position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 9px; background: #ff9a5c; box-shadow: 0 0 0 1.5px var(--ink); transform: skewX(-32.8deg); }
   .plot-name { display: flex; align-items: baseline; gap: 0.375rem; margin-top: 0.4375rem; font-size: 0.8125rem; font-weight: 500; color: var(--on-ink-2); white-space: nowrap; }
   .plot-name b { color: #fff; font-variant-numeric: tabular-nums; }
   a.plot:hover .plot-name, a.plot[aria-current="true"] .plot-name { color: #fff; }
   a.plot[aria-current="true"] .plot-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: #9a55ff; }
   .field[data-picked] .plot:not([aria-current="true"]) .strokes { opacity: 0.38; }
+  /* On the first screen of a phone, the people to contact matter more. */
+  @media (max-width: 1023px) {
+    .field-small { gap: 0.75rem 1.125rem; }
+    .field-small .plot[data-empty] { display: none; }
+    .field-small .plot .strokes { gap: 4px; padding: 2px 6px; min-height: 18px; max-width: calc(var(--row, 200) * 7px + 13px); }
+    .field-small .stroke { --h: 14px; width: 3px; }
+    .field-small .stroke-late::after { top: -2px; width: 4px; height: 4px; margin-left: -2px; box-shadow: 0 0 0 1px var(--ink); }
+    .field-small .plot-name { margin-top: 0.25rem; }
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     .field-grow .stroke { animation: sprout 0.5s var(--ease) backwards; animation-delay: calc(var(--i) * 7ms); }
-    @keyframes sprout { from { height: 3px; margin-top: 19px; opacity: 0.4; } }
+    @keyframes sprout { from { height: 3px; margin-top: calc(var(--h) - 3px); opacity: 0.4; } }
   }
 
   /* ── Charts ────────────────────────────────────────────────── */
