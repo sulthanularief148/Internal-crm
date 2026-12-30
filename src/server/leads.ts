@@ -4,7 +4,7 @@ import { addDays, dayLabel, isDay, timeLabel, todayIn } from '@/lib/dates';
 import { phoneTail, siteName } from '@/lib/lookup';
 import {
   CONTACT_RULES, OPEN_STAGES, RESULT_LABEL, RULE_LABEL, STAGES, TOUCH_KINDS, TOUCH_LABEL, TOUCH_RESULTS,
-  type ContactRule, type Stage, type TouchKind, type TouchResult,
+  type ContactRule, type Stage, type StageCount, type TouchKind, type TouchResult,
 } from '@/lib/sales';
 import { changed, listWords, must, record, type Actor } from './actor';
 import { assignments, exec, like, newId, now, one, query, tx, type Param } from './db';
@@ -129,9 +129,18 @@ export async function listLeads(f: LeadFilter = {}): Promise<{ rows: LeadRow[]; 
   return { rows, total: count[0].n };
 }
 
-/** One small record per company, for drawing the whole pipeline at once. */
-export function pipelineMarks(): Promise<Pick<Lead, 'id' | 'company' | 'stage' | 'next_date' | 'segment' | 'owner'>[]> {
-  return query(`SELECT id, company, stage, next_date, segment, owner FROM wf_leads WHERE deleted_at IS NULL ORDER BY stage_at, company`);
+/** The whole pipeline in numbers: every stage in the order of the work, also the empty ones. */
+export async function stageCounts(): Promise<StageCount[]> {
+  const day = todayIn();
+  const rows = await query<{ stage: Stage; total: number; late: string | null; today: string | null }>(
+    `SELECT stage, COUNT(*) total, SUM(${OPEN} AND next_date < ?) late, SUM(${OPEN} AND next_date = ?) today
+     FROM wf_leads WHERE deleted_at IS NULL GROUP BY stage`,
+    [day, day],
+  );
+  return STAGES.map((stage) => {
+    const r = rows.find((x) => x.stage === stage);
+    return { stage, total: Number(r?.total ?? 0), late: Number(r?.late ?? 0), today: Number(r?.today ?? 0) };
+  });
 }
 
 export async function getLead(id: string): Promise<Lead | null> {

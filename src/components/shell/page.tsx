@@ -11,7 +11,7 @@ export function Page({ title, before, actions, band, children }: { title: ReactN
         {before && <div className="mb-2 text-sm font-medium text-on-frame-2">{before}</div>}
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
           <h1 className="statement">{title}</h1>
-          {actions && <div className="flex flex-wrap gap-2 empty:hidden">{actions}</div>}
+          {actions && <div className="actions">{actions}</div>}
         </div>
         {band && <div className="mt-6">{band}</div>}
       </header>

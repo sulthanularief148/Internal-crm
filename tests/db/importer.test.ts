@@ -87,7 +87,7 @@ describe('bringing in the old sheets', () => {
 
   it('shows it all on the first screen, and in the backup without secrets', async () => {
     const t = await today();
-    expect(t.marks).toHaveLength(2);
+    expect(t.stages.reduce((n, s) => n + s.total, 0)).toBe(2);
     expect(t.money.result).toBe(1_158_025);
     expect(t.waiting).toMatchObject({ enquiries: 0, drafts: 0, proof: 2, proof_paise: 1_145_679, votes: [{ title: 'The fee for the kite site', names: ['Asha'] }] });
     await expect(backup(claude)).rejects.toThrow('Only the owner');

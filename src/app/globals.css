@@ -57,6 +57,10 @@
   --s5: light-dark(#6800c1, #c0a3fe);
   --s6: light-dark(#43087f, #dccfff);
   --s-lost: light-dark(#a29bb4, #6a6184);
+  /* Written on them: the first two and lost, the third, and from the fourth to won. */
+  --ink-pale: light-dark(#120d20, #ffffff);
+  --ink-mid: #ffffff;
+  --ink-deep: light-dark(#ffffff, #120d20);
 
   --lean: -32.8deg;
   --rail: 232px;
@@ -131,6 +135,10 @@ html[data-theme="dark"] { color-scheme: dark; }
   .sheet-page { flex: 1; background: var(--page); border-radius: 20px 20px 0 0; padding: 1.25rem 1rem calc(7rem + env(safe-area-inset-bottom)); }
   .band { padding: 0.75rem 1rem 1.5rem; color: var(--on-frame); }
   .statement { font-family: var(--font-head); color: var(--on-frame); font-weight: 600; font-size: clamp(1.4375rem, 1.1rem + 1.45vw, 2rem); line-height: 1.2; letter-spacing: -0.021em; max-width: 34ch; text-wrap: balance; }
+  /* The buttons beside a heading. Where none of them shows, they leave no gap either. */
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .actions:empty { display: none; }
+  @media (max-width: 1023px) { .actions:not(:has(> :not(.max-lg\:hidden))) { display: none; } }
   .dock { position: fixed; inset: auto 0 0 0; z-index: 30; background: var(--frame); box-shadow: 0 -1px 0 light-dark(#d9cdf3, transparent); padding: 0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; }
   .dock-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.375rem 0; font-size: 0.6875rem; font-weight: 500; line-height: 1.2; color: var(--on-frame-2); border-radius: 12px; }
   .dock-item[aria-current="page"] { color: var(--on-frame); }
@@ -301,32 +309,40 @@ html[data-theme="dark"] { color-scheme: dark; }
   .slip-big { width: 100%; height: auto; aspect-ratio: 3 / 4; }
   .slip-none { background: var(--soft); box-shadow: none; }
 
-  /* ── The field: one leaning stroke for each company ────────── */
-  .field { display: flex; flex-wrap: wrap; gap: 1.125rem 1.75rem; }
-  /* One line to swipe through on a phone, where the list matters more. */
-  @media (max-width: 1023px) { .field-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding: 4px 1rem 0; } }
-  .plot { display: block; flex: none; max-width: 100%; border-radius: 8px; }
-  .plot .strokes { display: flex; flex-wrap: wrap; gap: 5px 5px; padding: 2px 8px 2px 8px; min-height: 26px; max-width: calc(var(--row, 200) * 9px + 20px); }
-  .stroke { --h: 22px; position: relative; width: 4px; height: var(--h); border-radius: 1.5px; transform: skewX(32.8deg); background: currentColor; transition: height 0.2s var(--ease); }
-  .stroke-late::after { content: ""; position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 9px; background: light-dark(#dc5a14, #ff9a5c); box-shadow: 0 0 0 1.5px var(--frame); transform: skewX(-32.8deg); }
-  .plot-name { display: flex; align-items: baseline; gap: 0.375rem; margin-top: 0.4375rem; font-size: 0.8125rem; font-weight: 500; color: var(--on-frame-2); white-space: nowrap; }
-  .plot-name b { color: var(--on-frame); font-variant-numeric: tabular-nums; }
-  a.plot:hover .plot-name, a.plot[aria-current="true"] .plot-name { color: var(--on-frame); }
-  a.plot[aria-current="true"] .plot-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: light-dark(#8800fa, #9a55ff); }
-  .field[data-picked] .plot:not([aria-current="true"]) .strokes { opacity: 0.38; }
-  /* On the first screen of a phone, the people to contact matter more. */
-  @media (max-width: 1023px) {
-    .field-small { gap: 0.75rem 1.125rem; }
-    .field-small .plot[data-empty] { display: none; }
-    .field-small .plot .strokes { gap: 4px; padding: 2px 6px; min-height: 18px; max-width: calc(var(--row, 200) * 7px + 13px); }
-    .field-small .stroke { --h: 14px; width: 3px; }
-    .field-small .stroke-late::after { top: -2px; width: 4px; height: 4px; margin-left: -2px; box-shadow: 0 0 0 1px var(--frame); }
-    .field-small .plot-name { margin-top: 0.25rem; }
-  }
+  /* A leaning stroke in the colour of its stage. */
+  .stroke { flex: none; width: 4px; height: 22px; border-radius: 1.5px; transform: skewX(var(--lean)); background: currentColor; }
 
+  /* ── The road: one leaning block for each stage, from first contact to client ── */
+  .road { --tall: 42px; --slant: calc(var(--tall) * 0.322); display: flex; gap: 0 5px; padding: 0 var(--slant); }
+  .road-stage { flex: 1 1 0; min-width: 3.75rem; max-width: 11.5rem; border-radius: 8px; color: var(--on-frame-2); }
+  .road-block { display: grid; place-items: center; height: var(--tall); border-radius: 6px; background: var(--stage); color: var(--ink); transform: skewX(var(--lean)); transition: background-color 0.15s, color 0.15s, filter 0.12s; }
+  .road-block b { font-family: var(--font-head); font-size: 1.3125rem; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: inherit; transform: skewX(calc(var(--lean) * -1)); }
+  .road-stage[data-empty] .road-block { background: none; color: inherit; box-shadow: inset 0 0 0 1.5px var(--frame-3); }
+  /* The words begin under the foot of their own block and end before the next one's. */
+  .road-words { display: block; margin: 0.5rem 9px 0 calc(3px - var(--slant)); font-size: 0.75rem; line-height: 1.4; }
+  .road-stage:last-child .road-words { margin-right: calc(var(--slant) * -1); }
+  .road-words > span { display: inline-block; margin-right: 0.5rem; font-variant-numeric: tabular-nums; }
+  .road-words > .road-name { display: block; margin: 0; font-size: 0.8125rem; line-height: 1.35; font-weight: 500; }
+  .road-stage:hover .road-block { filter: brightness(1.08); }
+  .road-stage:focus-visible { outline: none; }
+  .road-stage:focus-visible .road-block { outline: 2px solid var(--frame-violet-2); outline-offset: 2px; }
+  .road-stage:hover .road-name, .road-stage[aria-current] .road-name { color: var(--on-frame); }
+  .road-stage[data-empty][aria-current] .road-block { color: var(--on-frame); box-shadow: inset 0 0 0 2px var(--stage); }
+  /* With one stage picked, the others keep only a breath of their colour. */
+  .road[data-picked] .road-stage:not([aria-current], [data-empty]) .road-block { background: color-mix(in oklab, var(--stage) 24%, var(--frame)); color: var(--on-frame); }
+  /* A phone has room for the stages that hold a company. If they are many, they slide sideways. */
+  @media (max-width: 1023px) {
+    .road { overflow-x: auto; scrollbar-width: none; margin: -4px -1rem; padding: 4px calc(1rem + var(--slant)); }
+    .road-stage[aria-current] { scroll-initial-target: nearest; }
+    .road-words > .road-name { font-size: clamp(0.75rem, 3.75vw, 0.8125rem); }
+    .road[data-many] .road-name { font-size: 0.75rem; }
+    .road-stage[data-empty]:not([aria-current]) { display: none; }
+    .road-stage:nth-last-child(1 of :not([data-empty]:not([aria-current]))) .road-words { margin-right: calc(var(--slant) * -1); }
+  }
+  @media (min-width: 1024px) { .road { --tall: 44px; } }
   @media (prefers-reduced-motion: no-preference) {
-    .field-grow .stroke { animation: sprout 0.5s var(--ease) backwards; animation-delay: calc(var(--i) * 7ms); }
-    @keyframes sprout { from { height: 3px; margin-top: calc(var(--h) - 3px); opacity: 0.4; } }
+    .road-opens .road-block { animation: along 0.45s var(--ease) backwards; animation-delay: calc(var(--i) * 50ms); }
+    @keyframes along { from { opacity: 0; transform: translateX(-10px) skewX(var(--lean)); } }
   }
 
   /* ── Charts ────────────────────────────────────────────────── */

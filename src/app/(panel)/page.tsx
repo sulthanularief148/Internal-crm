@@ -4,7 +4,7 @@ import { FileQuestion, Newspaper, Plus, Vote } from 'lucide-react';
 import { InOut } from '@/components/charts/money';
 import { Meter } from '@/components/charts/simple';
 import { ContactList } from '@/components/pipeline/contact-list';
-import { Field } from '@/components/pipeline/field';
+import { Road } from '@/components/pipeline/road';
 import { WhoAmI } from '@/components/settings/tools';
 import { AddButton } from '@/components/shell/add-button';
 import { FreshEvery } from '@/components/shell/fresh';
@@ -49,7 +49,7 @@ export default async function TodayPage() {
     <Page
       before={longDayLabel(t.day)}
       title={dayLine({ enquiries: left.enquiries, companies: t.due.length - old, tasks: due.length }, { companies: old, tasks: late.length }) ?? quiet(t)}
-      band={<Field marks={t.marks} today={t.day} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} grow small closed={false} />}
+      band={t.stages.some((s) => s.total) && <Road stages={t.stages} href={(s) => `/pipeline?stage=${encodeURIComponent(s)}`} />}
     >
       <div className="grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <div className="space-y-10">

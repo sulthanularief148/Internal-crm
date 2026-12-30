@@ -6,6 +6,14 @@ export function isOpenStage(stage: string): boolean {
   return (OPEN_STAGES as readonly string[]).includes(stage);
 }
 
+/** How many companies stand at a stage, and how many of the open ones wait for a step. */
+export interface StageCount {
+  stage: Stage;
+  total: number;
+  late: number;
+  today: number;
+}
+
 /** What can be logged against a company. */
 export const TOUCH_KINDS = ['call', 'whatsapp', 'email', 'meeting', 'note'] as const;
 export type TouchKind = (typeof TOUCH_KINDS)[number];

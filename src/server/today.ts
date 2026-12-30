@@ -1,10 +1,10 @@
 import 'server-only';
 import { addDays, todayIn } from '@/lib/dates';
 import { summarise, type MoneySummary } from '@/lib/ledger';
-import type { Stage } from '@/lib/sales';
+import type { StageCount } from '@/lib/sales';
 import { query } from './db';
 import { listEnquiries, type EnquiryRow } from './enquiries';
-import { dueLeads, pipelineMarks, type LeadRow } from './leads';
+import { dueLeads, stageCounts, type LeadRow } from './leads';
 import { ledgerRows } from './money';
 import { listTasks, type Task } from './tasks';
 import { listWeeks, type Week } from './weeks';
@@ -27,7 +27,7 @@ export interface Today {
   soon: LeadRow[];
   tasks: Task[];
   money: MoneySummary;
-  marks: { id: string; company: string; stage: Stage; next_date: string | null }[];
+  stages: StageCount[];
   week: Week;
   targets: Targets;
   waiting: Waiting;
@@ -66,12 +66,12 @@ export async function waiting(): Promise<Waiting> {
 /** Everything the first screen needs, read side by side. */
 export async function today(): Promise<Today> {
   const day = todayIn();
-  const [enquiries, leads, tasks, book, marks, weeks, targets, left] = await Promise.all([
+  const [enquiries, leads, tasks, book, stages, weeks, targets, left] = await Promise.all([
     listEnquiries({ status: 'New', limit: 5 }),
     dueLeads(addDays(day, 6), 200),
     listTasks({ list: 'team', due: 'week', limit: 60 }),
     ledgerRows(),
-    pipelineMarks(),
+    stageCounts(),
     listWeeks(1),
     readTargets(),
     waiting(),
@@ -83,7 +83,7 @@ export async function today(): Promise<Today> {
     soon: leads.filter((l) => l.next_date! > day),
     tasks,
     money: summarise(book),
-    marks,
+    stages,
     week: weeks[0],
     targets,
     waiting: left,
